@@ -1,6 +1,7 @@
 package com.hisms.app.sms
 
 import android.content.BroadcastReceiver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
@@ -17,7 +18,14 @@ class SmsReceiver : BroadcastReceiver() {
         val time = parts[0].timestampMillis
 
         // As the default SMS app we must store the message ourselves.
-        Telephony.Sms.Inbox.addMessage(context.contentResolver, address, body, null, time, false)
+        val values = ContentValues().apply {
+            put(Telephony.Sms.ADDRESS, address)
+            put(Telephony.Sms.BODY, body)
+            put(Telephony.Sms.DATE, time)
+            put(Telephony.Sms.READ, 0)
+            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+        }
+        context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
         Notifications.showIncoming(context, address, body)
     }
 }

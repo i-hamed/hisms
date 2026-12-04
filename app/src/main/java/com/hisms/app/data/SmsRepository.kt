@@ -82,7 +82,14 @@ class SmsRepository(private val context: Context) {
     fun sendSms(address: String, body: String) {
         val now = System.currentTimeMillis()
         // Store the message first so it shows up immediately in the thread.
-        Telephony.Sms.Sent.addMessage(context.contentResolver, address, body, null, now)
+        val values = ContentValues().apply {
+            put(Telephony.Sms.ADDRESS, address)
+            put(Telephony.Sms.BODY, body)
+            put(Telephony.Sms.DATE, now)
+            put(Telephony.Sms.READ, 1)
+            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+        }
+        context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
 
         val manager = smsManager()
         val parts = manager.divideMessage(body)
