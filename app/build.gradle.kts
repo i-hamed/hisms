@@ -12,13 +12,25 @@ android {
         applicationId = "com.hisms.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // GitHub sets GITHUB_RUN_NUMBER and it grows with every run, so each build can update the last one.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "0.1.${versionCode}"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // Same key on every build, so new APKs install over old ones.
+            storeFile = file("hisms-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

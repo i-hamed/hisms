@@ -14,11 +14,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,13 +103,6 @@ fun InboxScreen(
                 fontWeight = FontWeight.Bold
             )
             Row {
-                IconButton(onClick = onOpenSettings) {
-                    BadgedBox(badge = {
-                        if (unreadTotal > 0) Badge { Text(unreadTotal.toString()) }
-                    }) {
-                        Icon(Icons.Filled.Notifications, contentDescription = "اعلان‌ها")
-                    }
-                }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = "تنظیمات")
                 }

@@ -38,6 +38,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -157,6 +160,7 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
     var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
     var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
+    var bannerDismissed by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -242,10 +246,11 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
             SetupScreen(onGrant = { permissionLauncher.launch(allPermissions()) })
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (!isDefaultApp) {
-                    DefaultAppBanner(onSetDefault = {
-                        defaultAppLauncher.launch(DefaultSmsHelper.requestIntent(context))
-                    })
+                if (!isDefaultApp && !bannerDismissed) {
+                    DefaultAppBanner(
+                        onSetDefault = { defaultAppLauncher.launch(DefaultSmsHelper.requestIntent(context)) },
+                        onDismiss = { bannerDismissed = true }
+                    )
                 }
 
                 AnimatedContent(
@@ -390,27 +395,30 @@ private fun SetupScreen(onGrant: () -> Unit) {
 }
 
 @Composable
-private fun DefaultAppBanner(onSetDefault: () -> Unit) {
+private fun DefaultAppBanner(onSetDefault: () -> Unit, onDismiss: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Blue.copy(alpha = 0.12f),
+            containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "برای دریافت همیشگی پیام‌ها، Hisms را پیامک پیش‌فرض کنید.",
+                "برای دریافت همیشگی پیام‌ها، \u2068Hisms\u2069 را پیامک پیش‌فرض کنید.",
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium
             )
             TextButton(onClick = onSetDefault) {
                 Text("تنظیم")
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, contentDescription = "بستن")
             }
         }
     }
