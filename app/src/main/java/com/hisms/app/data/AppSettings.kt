@@ -1,0 +1,56 @@
+package com.hisms.app.data
+
+import android.content.Context
+
+class AppSettings(context: Context) {
+
+    private val prefs = context.getSharedPreferences("hisms_settings", Context.MODE_PRIVATE)
+
+    /** "system", "light" or "dark" */
+    var themeMode: String
+        get() = prefs.getString("theme", "system") ?: "system"
+        set(value) { prefs.edit().putString("theme", value).apply() }
+
+    var notificationsEnabled: Boolean
+        get() = prefs.getBoolean("notify", true)
+        set(value) { prefs.edit().putBoolean("notify", value).apply() }
+
+    var showMessageText: Boolean
+        get() = prefs.getBoolean("show_text", true)
+        set(value) { prefs.edit().putBoolean("show_text", value).apply() }
+
+    var copyCodeButton: Boolean
+        get() = prefs.getBoolean("copy_button", true)
+        set(value) { prefs.edit().putBoolean("copy_button", value).apply() }
+
+    /** When off, notifications hide their content on the lock screen. */
+    var lockScreenText: Boolean
+        get() = prefs.getBoolean("lock_text", false)
+        set(value) { prefs.edit().putBoolean("lock_text", value).apply() }
+
+    var deliveryReports: Boolean
+        get() = prefs.getBoolean("delivery", true)
+        set(value) { prefs.edit().putBoolean("delivery", value).apply() }
+
+    fun archivedThreads(): Set<Long> =
+        prefs.getStringSet("archived", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+
+    fun setArchived(threadId: Long, archived: Boolean) {
+        val set = prefs.getStringSet("archived", emptySet()).orEmpty().toMutableSet()
+        if (archived) set.add(threadId.toString()) else set.remove(threadId.toString())
+        prefs.edit().putStringSet("archived", set).apply()
+    }
+
+    fun blockedKeys(): Set<String> =
+        prefs.getStringSet("blocked", emptySet()).orEmpty().toSet()
+
+    fun isBlocked(address: String): Boolean = phoneKey(address) in blockedKeys()
+
+    fun setBlocked(address: String, blocked: Boolean) {
+        val key = phoneKey(address)
+        if (key.isEmpty()) return
+        val set = prefs.getStringSet("blocked", emptySet()).orEmpty().toMutableSet()
+        if (blocked) set.add(key) else set.remove(key)
+        prefs.edit().putStringSet("blocked", set).apply()
+    }
+}

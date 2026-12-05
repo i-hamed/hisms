@@ -1,12 +1,15 @@
 package com.hisms.app.data
 
+import android.app.PendingIntent
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.app.PendingIntent
+import android.net.Uri
 import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
+import com.hisms.app.sms.DeliveryReceiver
 import com.hisms.app.sms.SmsSentReceiver
 
 class SmsRepository(private val context: Context) {
@@ -20,7 +23,8 @@ class SmsRepository(private val context: Context) {
             Telephony.Sms.BODY,
             Telephony.Sms.DATE,
             Telephony.Sms.TYPE,
-            Telephony.Sms.READ
+            Telephony.Sms.READ,
+            Telephony.Sms.STATUS
         )
 
         context.contentResolver.query(
@@ -33,15 +37,18 @@ class SmsRepository(private val context: Context) {
             while (cursor.moveToNext()) {
                 val body = cursor.getString(3) ?: ""
                 val address = cursor.getString(2) ?: ""
+                val type = cursor.getInt(5)
                 result += SmsMessage(
                     id = cursor.getLong(0),
                     threadId = cursor.getLong(1),
                     address = address,
                     body = body,
                     timestamp = cursor.getLong(4),
-                    isIncoming = cursor.getInt(5) == Telephony.Sms.MESSAGE_TYPE_INBOX,
+                    isIncoming = type == Telephony.Sms.MESSAGE_TYPE_INBOX,
                     isRead = cursor.getInt(6) == 1,
-                    category = Categorizer.categorize(body, address)
+                    category = Categorizer.categorize(body, address),
+                    status = cursor.getInt(7),
+                    failed = type == Telephony.Sms.MESSAGE_TYPE_FAILED
                 )
             }
         }
@@ -80,26 +87,43 @@ class SmsRepository(private val context: Context) {
     }
 
     fun sendSms(address: String, body: String) {
-        val now = System.currentTimeMillis()
-        // Store the message first so it shows up immediately in the thread.
         val values = ContentValues().apply {
             put(Telephony.Sms.ADDRESS, address)
             put(Telephony.Sms.BODY, body)
-            put(Telephony.Sms.DATE, now)
+            put(Telephony.Sms.DATE, System.currentTimeMillis())
             put(Telephony.Sms.READ, 1)
             put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
         }
-        context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+        // Store first so the message appears in the thread immediately.
+        val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values) ?: return
+        val id = ContentUris.parseId(uri)
 
         val manager = smsManager()
         val parts = manager.divideMessage(body)
+
         val sentIntent = Intent(context, SmsSentReceiver::class.java)
-        val pending = PendingIntent.getBroadcast(
-            context, now.toInt(), sentIntent, PendingIntent.FLAG_IMMUTABLE
+            .putExtra(SmsSentReceiver.EXTRA_ID, id)
+        val sentPending = PendingIntent.getBroadcast(
+            context, id.toInt(), sentIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val pendingList = ArrayList<PendingIntent>(parts.size)
-        repeat(parts.size) { pendingList.add(pending) }
-        manager.sendMultipartTextMessage(address, null, parts, pendingList, null)
+        val sentList = ArrayList<PendingIntent>(parts.size)
+        repeat(parts.size) { sentList.add(sentPending) }
+
+        var deliveryList: ArrayList<PendingIntent>? = null
+        if (AppSettings(context).deliveryReports) {
+            val deliverIntent = Intent(context, DeliveryReceiver::class.java)
+                .putExtra(SmsSentReceiver.EXTRA_ID, id)
+            val deliverPending = PendingIntent.getBroadcast(
+                context, id.toInt() + 1, deliverIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            deliveryList = ArrayList<PendingIntent>(parts.size).also { list ->
+                repeat(parts.size) { list.add(deliverPending) }
+            }
+        }
+
+        manager.sendMultipartTextMessage(address, null, parts, sentList, deliveryList)
     }
 
     @Suppress("DEPRECATION")

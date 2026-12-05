@@ -13,6 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,12 +33,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
+import kotlin.math.ceil
+
+/** Approximate SMS count: 160 chars per SMS (70 with non-Latin text), 153/67 per part when split. */
+fun smsCounter(text: String): String {
+    if (text.isEmpty()) return ""
+    val unicode = text.any { it.code > 127 }
+    val single = if (unicode) 70 else 160
+    val multi = if (unicode) 67 else 153
+    val segments = if (text.length <= single) 1 else ceil(text.length.toDouble() / multi).toInt()
+    return "${text.length} کاراکتر · $segments پیامک"
+}
 
 @Composable
 fun ThreadScreen(
     title: String,
     messages: List<SmsMessage>,
+    isArchived: Boolean,
+    isBlocked: Boolean,
     onBack: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onToggleBlock: () -> Unit,
     onSend: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
@@ -45,7 +63,7 @@ fun ThreadScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -53,7 +71,25 @@ fun ThreadScreen(
             }
             Avatar(title, categoryColor(MessageCategory.PERSONAL), sizeDp = 36)
             Spacer(Modifier.width(10.dp))
-            Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+            Text(
+                title,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onToggleArchive) {
+                Icon(
+                    if (isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive,
+                    contentDescription = if (isArchived) "خروج از بایگانی" else "بایگانی"
+                )
+            }
+            IconButton(onClick = onToggleBlock) {
+                Icon(
+                    Icons.Filled.Block,
+                    contentDescription = if (isBlocked) "رفع مسدودی" else "مسدود کردن",
+                    tint = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         LazyColumn(
@@ -78,6 +114,9 @@ fun ThreadScreen(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(24.dp),
                 placeholder = { Text("پیام…") },
+                supportingText = {
+                    if (draft.isNotEmpty()) Text(smsCounter(draft))
+                },
                 maxLines = 4
             )
             IconButton(onClick = {

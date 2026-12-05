@@ -2,9 +2,12 @@ package com.hisms.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.hisms.app.data.MessageCategory
@@ -25,9 +28,14 @@ fun categoryColor(category: MessageCategory): Color = when (category) {
     MessageCategory.OTHER -> Color(0xFF8A94A6)
 }
 
+/** mode: "system", "light" or "dark" */
 @Composable
-fun HismsTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun HismsTheme(mode: String, content: @Composable () -> Unit) {
+    val dark = when (mode) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
     val scheme = if (dark) {
         darkColorScheme(
             primary = CyanSoft,
@@ -36,7 +44,8 @@ fun HismsTheme(content: @Composable () -> Unit) {
             surface = Color(0xFF151C2B),
             surfaceVariant = Color(0xFF1F2A3D),
             onSurface = Color(0xFFEAF0FA),
-            onSurfaceVariant = Color(0xFFA6B1C5)
+            onSurfaceVariant = Color(0xFFA6B1C5),
+            onBackground = Color(0xFFEAF0FA)
         )
     } else {
         lightColorScheme(
@@ -46,8 +55,18 @@ fun HismsTheme(content: @Composable () -> Unit) {
             surface = Color.White,
             surfaceVariant = Color(0xFFE9F0FB),
             onSurface = Color(0xFF101828),
-            onSurfaceVariant = Color(0xFF5B6678)
+            onSurfaceVariant = Color(0xFF5B6678),
+            onBackground = Color(0xFF101828)
         )
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme) {
+        // Sets the default text color for everything, so text is never black on a dark background.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = scheme.background,
+            contentColor = scheme.onBackground
+        ) {
+            content()
+        }
+    }
 }

@@ -16,7 +16,10 @@ data class SmsMessage(
     val timestamp: Long,
     val isIncoming: Boolean,
     val isRead: Boolean,
-    val category: MessageCategory
+    val category: MessageCategory,
+    /** 0 = delivered, -1 = unknown or no report */
+    val status: Int = -1,
+    val failed: Boolean = false
 )
 
 data class Conversation(

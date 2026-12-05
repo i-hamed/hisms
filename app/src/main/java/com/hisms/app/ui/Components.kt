@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -54,6 +56,7 @@ fun AppBackground(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(scheme.background, scheme.surfaceVariant)))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         content()
     }
@@ -225,6 +228,18 @@ fun MessageBubble(message: SmsMessage) {
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text(message.body, color = textColor)
+            if (outgoing) {
+                Text(
+                    when {
+                        message.failed -> "ارسال نشد"
+                        message.status == 0 -> "✓✓"
+                        else -> "✓"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (message.failed) Color(0xFFFFB4AB) else textColor.copy(alpha = 0.7f),
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
             Text(
                 formatTime(message.timestamp),
                 style = MaterialTheme.typography.labelSmall,

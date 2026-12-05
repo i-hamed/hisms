@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hisms.app.MainActivity
+import com.hisms.app.data.AppSettings
 
 object Notifications {
 
@@ -29,7 +30,14 @@ object Notifications {
     }
 
     @SuppressLint("MissingPermission")
-    fun showIncoming(context: Context, address: String, body: String) {
+    fun showIncoming(
+        context: Context,
+        title: String,
+        body: String,
+        code: String?,
+        settings: AppSettings
+    ) {
+        if (!settings.notificationsEnabled) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
@@ -42,14 +50,32 @@ object Notifications {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val text = if (settings.showMessageText) body else "پیام جدید"
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle(address)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(open)
-            .build()
-        NotificationManagerCompat.from(context).notify(address.hashCode(), notification)
+            .setVisibility(
+                if (settings.lockScreenText) NotificationCompat.VISIBILITY_PRIVATE
+                else NotificationCompat.VISIBILITY_SECRET
+            )
+
+        if (code != null && settings.copyCodeButton) {
+            val copyIntent = Intent(context, CopyCodeReceiver::class.java)
+                .putExtra(CopyCodeReceiver.EXTRA_CODE, code)
+            val copyPending = PendingIntent.getBroadcast(
+                context,
+                code.hashCode(),
+                copyIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            builder.addAction(android.R.drawable.ic_menu_edit, "کپی کد", copyPending)
+        }
+
+        NotificationManagerCompat.from(context).notify(title.hashCode(), builder.build())
     }
 }

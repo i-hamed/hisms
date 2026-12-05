@@ -2,6 +2,8 @@ package com.hisms.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,9 +14,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,12 +31,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hisms.app.data.Categorizer
 import com.hisms.app.data.Conversation
 import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
+import com.hisms.app.data.contactName
 
 enum class InboxFilter(val label: String) {
     ALL("همه"),
@@ -38,19 +48,30 @@ enum class InboxFilter(val label: String) {
     PERSONAL("شخصی"),
     BANK("بانکی"),
     OFFERS("پیشنهادات"),
-    OTHER("سایر")
+    OTHER("سایر"),
+    ARCHIVED("بایگانی")
 }
 
 @Composable
 fun InboxScreen(
     messages: List<SmsMessage>,
     conversations: List<Conversation>,
+    contacts: Map<String, String>,
+    archivedIds: Set<Long>,
     onOpenThread: (Long) -> Unit,
     onCopyCode: (String) -> Unit,
-    onShareCode: (String) -> Unit
+    onShareCode: (String) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(InboxFilter.ALL) }
+
+    val named = remember(conversations, contacts) {
+        conversations.map { it.copy(displayName = contactName(contacts, it.address)) }
+    }
+    val unreadTotal = remember(conversations, archivedIds) {
+        conversations.filter { it.threadId !in archivedIds }.sumOf { it.unreadCount }
+    }
 
     val matchingThreads: Set<Long>? = remember(messages, query) {
         if (query.isBlank()) null
@@ -60,8 +81,9 @@ fun InboxScreen(
             .toSet()
     }
 
-    val otps = remember(messages) {
+    val otps = remember(messages, archivedIds) {
         messages
+            .filter { it.threadId !in archivedIds }
             .mapNotNull { m ->
                 if (m.category == MessageCategory.OTP) Categorizer.extractOtp(m.body)?.let { m to it }
                 else null
@@ -69,14 +91,33 @@ fun InboxScreen(
             .take(100)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(top = 16.dp)) {
-        Text(
-            "Hisms",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-        Spacer(Modifier.height(10.dp))
+    Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "Hisms",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Row {
+                IconButton(onClick = onOpenSettings) {
+                    BadgedBox(badge = {
+                        if (unreadTotal > 0) Badge { Text(unreadTotal.toString()) }
+                    }) {
+                        Icon(Icons.Filled.Notifications, contentDescription = "اعلان‌ها")
+                    }
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = "تنظیمات")
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         OutlinedTextField(
             value = query,
@@ -93,7 +134,7 @@ fun InboxScreen(
 
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp)
         ) {
             items(InboxFilter.entries) { f ->
                 FilterChip(
@@ -111,11 +152,11 @@ fun InboxScreen(
             } else {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+                    contentPadding = PaddingValues(16.dp)
                 ) {
                     items(otps, key = { it.first.id }) { (msg, code) ->
                         OtpCard(
-                            title = msg.address,
+                            title = contactName(contacts, msg.address),
                             code = code,
                             body = msg.body,
                             timestamp = msg.timestamp,
@@ -127,17 +168,19 @@ fun InboxScreen(
                 }
             }
         } else {
-            val visible = conversations.filter { conv ->
+            val visible = named.filter { conv ->
+                val isArchived = conv.threadId in archivedIds
+                val matchesArchive = if (filter == InboxFilter.ARCHIVED) isArchived else !isArchived
                 val matchesQuery = matchingThreads == null || conv.threadId in matchingThreads
                 val matchesFilter = when (filter) {
-                    InboxFilter.ALL, InboxFilter.OTP -> true
+                    InboxFilter.ALL, InboxFilter.OTP, InboxFilter.ARCHIVED -> true
                     InboxFilter.UNREAD -> conv.unreadCount > 0
                     InboxFilter.PERSONAL -> conv.category == MessageCategory.PERSONAL
                     InboxFilter.BANK -> conv.category == MessageCategory.BANK
                     InboxFilter.OFFERS -> conv.category == MessageCategory.OFFERS
                     InboxFilter.OTHER -> conv.category == MessageCategory.OTHER
                 }
-                matchesQuery && matchesFilter
+                matchesArchive && matchesQuery && matchesFilter
             }
 
             if (visible.isEmpty()) {

@@ -13,10 +13,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +38,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,18 +46,25 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.hisms.app.data.BackupFile
+import com.hisms.app.data.backupKey
+import com.hisms.app.data.phoneKey
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.hisms.app.data.AppSettings
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.SmsRepository
+import com.hisms.app.data.ContactsResolver
 import com.hisms.app.sms.DefaultSmsHelper
 import com.hisms.app.sms.Notifications
 import com.hisms.app.ui.AppBackground
 import com.hisms.app.ui.Blue
 import com.hisms.app.ui.HismsTheme
 import com.hisms.app.ui.InboxScreen
+import com.hisms.app.ui.SettingsScreen
 import com.hisms.app.ui.ThreadScreen
+import com.hisms.app.data.contactName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,31 +72,36 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Notifications.ensureChannel(this)
         setContent {
-            HismsTheme {
-                AppRoot()
-            }
+            AppRoot()
         }
     }
 }
 
-private fun requiredPermissions(): Array<String> {
-    val list = mutableListOf(
-        Manifest.permission.READ_SMS,
-        Manifest.permission.SEND_SMS,
-        Manifest.permission.RECEIVE_SMS
-    )
+private sealed interface Route {
+    data object Inbox : Route
+    data object Settings : Route
+    data class Thread(val id: Long) : Route
+}
+
+private fun smsPermissions(): Array<String> = arrayOf(
+    Manifest.permission.READ_SMS,
+    Manifest.permission.SEND_SMS,
+    Manifest.permission.RECEIVE_SMS
+)
+
+private fun allPermissions(): Array<String> {
+    val list = mutableListOf(*smsPermissions(), Manifest.permission.READ_CONTACTS)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         list.add(Manifest.permission.POST_NOTIFICATIONS)
     }
     return list.toTypedArray()
 }
 
-private fun hasAllPermissions(context: Context): Boolean =
-    requiredPermissions().all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+private fun hasPermission(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -108,20 +120,35 @@ private fun shareText(context: Context, text: String) {
 @Composable
 private fun AppRoot() {
     val context = LocalContext.current
+    val settings = remember { AppSettings(context) }
+    var themeMode by remember { mutableStateOf(settings.themeMode) }
+
+    HismsTheme(mode = themeMode) {
+        AppContent(settings = settings, onThemeChange = { themeMode = it })
+    }
+}
+
+@Composable
+private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { SmsRepository(context) }
+    val contactsResolver = remember { ContactsResolver(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var permissionsGranted by remember { mutableStateOf(hasAllPermissions(context)) }
+    var permissionsGranted by remember { mutableStateOf(smsPermissions().all { hasPermission(context, it) }) }
+    var contactsGranted by remember { mutableStateOf(hasPermission(context, Manifest.permission.READ_CONTACTS)) }
     var isDefaultApp by remember { mutableStateOf(DefaultSmsHelper.isDefault(context)) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var messages by remember { mutableStateOf<List<SmsMessage>>(emptyList()) }
-    var openThreadId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var contacts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var route by remember { mutableStateOf<Route>(Route.Inbox) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                permissionsGranted = hasAllPermissions(context)
+                permissionsGranted = smsPermissions().all { hasPermission(context, it) }
+                contactsGranted = hasPermission(context, Manifest.permission.READ_CONTACTS)
                 isDefaultApp = DefaultSmsHelper.isDefault(context)
                 refreshTick++
             }
@@ -133,7 +160,8 @@ private fun AppRoot() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        permissionsGranted = hasAllPermissions(context)
+        permissionsGranted = smsPermissions().all { hasPermission(context, it) }
+        contactsGranted = hasPermission(context, Manifest.permission.READ_CONTACTS)
         refreshTick++
     }
 
@@ -149,15 +177,58 @@ private fun AppRoot() {
         }
     }
 
+    LaunchedEffect(contactsGranted) {
+        contacts = if (contactsGranted) {
+            withContext(Dispatchers.IO) { contactsResolver.loadNames() }
+        } else {
+            emptyMap()
+        }
+    }
+
     val conversations = remember(messages) { repo.buildConversations(messages) }
 
-    BackHandler(enabled = openThreadId != null) {
-        openThreadId = null
+    var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
+    var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val snapshot = messages
+            scope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { BackupFile.export(snapshot, it) } ?: 0
+                }
+                Toast.makeText(context, "$count پیام ذخیره شد", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val existing = messages.map { backupKey(it.address, it.timestamp) }.toHashSet()
+            scope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use {
+                        BackupFile.import(context, it, existing)
+                    } ?: -1
+                }
+                val text = if (count < 0) "فایل پشتیبان معتبر نیست" else "$count پیام بازیابی شد"
+                Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                refreshTick++
+            }
+        }
+    }
+
+    BackHandler(enabled = route != Route.Inbox) {
+        route = Route.Inbox
     }
 
     AppBackground {
         if (!permissionsGranted) {
-            SetupScreen(onGrant = { permissionLauncher.launch(requiredPermissions()) })
+            SetupScreen(onGrant = { permissionLauncher.launch(allPermissions()) })
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (!isDefaultApp) {
@@ -167,40 +238,67 @@ private fun AppRoot() {
                 }
 
                 AnimatedContent(
-                    targetState = openThreadId,
+                    targetState = route,
                     modifier = Modifier.weight(1f),
                     label = "screen"
-                ) { threadId ->
-                    if (threadId == null) {
-                        InboxScreen(
+                ) { current ->
+                    when (current) {
+                        Route.Inbox -> InboxScreen(
                             messages = messages,
                             conversations = conversations,
+                            contacts = contacts,
+                            archivedIds = archivedIds,
                             onOpenThread = { id ->
-                                openThreadId = id
+                                route = Route.Thread(id)
                                 scope.launch {
                                     withContext(Dispatchers.IO) { repo.markThreadRead(id) }
                                     refreshTick++
                                 }
                             },
                             onCopyCode = { code -> copyToClipboard(context, code) },
-                            onShareCode = { code -> shareText(context, code) }
+                            onShareCode = { code -> shareText(context, code) },
+                            onOpenSettings = { route = Route.Settings }
                         )
-                    } else {
-                        val thread = messages.filter { it.threadId == threadId }
-                        val address = thread.firstOrNull()?.address
-                        ThreadScreen(
-                            title = address ?: "گفتگو",
-                            messages = thread,
-                            onBack = { openThreadId = null },
-                            onSend = { text ->
-                                if (address != null) {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) { repo.sendSms(address, text) }
-                                        refreshTick++
+
+                        Route.Settings -> SettingsScreen(
+                            settings = settings,
+                            onThemeChange = onThemeChange,
+                            onBackup = { exportLauncher.launch("hisms-backup.json") },
+                            onRestore = { importLauncher.launch(arrayOf("*/*")) },
+                            onBack = { route = Route.Inbox }
+                        )
+
+                        is Route.Thread -> {
+                            val thread = messages.filter { it.threadId == current.id }
+                            val address = thread.firstOrNull()?.address
+                            val threadId = current.id
+                            ThreadScreen(
+                                title = address?.let { contactName(contacts, it) } ?: "گفتگو",
+                                messages = thread,
+                                isArchived = threadId in archivedIds,
+                                isBlocked = address != null && phoneKey(address) in blockedKeys,
+                                onToggleArchive = {
+                                    settings.setArchived(threadId, threadId !in archivedIds)
+                                    archivedIds = settings.archivedThreads()
+                                    route = Route.Inbox
+                                },
+                                onToggleBlock = {
+                                    if (address != null) {
+                                        settings.setBlocked(address, phoneKey(address) !in blockedKeys)
+                                        blockedKeys = settings.blockedKeys()
+                                    }
+                                },
+                                onBack = { route = Route.Inbox },
+                                onSend = { text ->
+                                    if (address != null) {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { repo.sendSms(address, text) }
+                                            refreshTick++
+                                        }
                                     }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
@@ -225,7 +323,7 @@ private fun SetupScreen(onGrant: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            "برای خواندن، دریافت و ارسال پیامک، Hisms به چند دسترسی نیاز دارد.",
+            "برای خواندن، دریافت و ارسال پیامک، Hisms به چند دسترسی نیاز دارد. دسترسی به مخاطبین هم برای نمایش نام‌ها است.",
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
@@ -241,7 +339,10 @@ private fun DefaultAppBanner(onSetDefault: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = Blue.copy(alpha = 0.12f))
+        colors = CardDefaults.cardColors(
+            containerColor = Blue.copy(alpha = 0.12f),
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
