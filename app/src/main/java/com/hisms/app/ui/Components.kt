@@ -228,7 +228,12 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Text(message.body, color = textColor, fontSize = (16f * scale).sp)
+            Text(
+                message.body,
+                color = textColor,
+                fontSize = (16f * scale).sp,
+                lineHeight = (24f * scale).sp
+            )
             if (outgoing) {
                 Text(
                     when {

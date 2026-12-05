@@ -24,10 +24,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,25 +54,27 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.hisms.app.data.BackupFile
-import com.hisms.app.data.backupKey
-import com.hisms.app.data.phoneKey
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.hisms.app.data.AppSettings
+import com.hisms.app.data.BackupFile
+import com.hisms.app.data.ContactsResolver
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.SmsRepository
-import com.hisms.app.data.ContactsResolver
+import com.hisms.app.data.backupKey
+import com.hisms.app.data.contactName
+import com.hisms.app.data.phoneKey
 import com.hisms.app.sms.DefaultSmsHelper
 import com.hisms.app.sms.Notifications
 import com.hisms.app.ui.AppBackground
 import com.hisms.app.ui.Blue
+import com.hisms.app.ui.BlockedScreen
 import com.hisms.app.ui.HismsTheme
+import com.hisms.app.ui.InboxFilter
 import com.hisms.app.ui.InboxScreen
 import com.hisms.app.ui.SettingsScreen
 import com.hisms.app.ui.ThreadScreen
-import com.hisms.app.data.contactName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +92,8 @@ class MainActivity : ComponentActivity() {
 
 private sealed interface Route {
     data object Inbox : Route
+    data object Archived : Route
+    data object Blocked : Route
     data object Settings : Route
     data class Thread(val id: Long) : Route
 }
@@ -143,6 +155,8 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
     var messages by remember { mutableStateOf<List<SmsMessage>>(emptyList()) }
     var contacts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
+    var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
+    var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -170,25 +184,6 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
     ) {
         isDefaultApp = DefaultSmsHelper.isDefault(context)
     }
-
-    LaunchedEffect(permissionsGranted, refreshTick) {
-        if (permissionsGranted) {
-            messages = withContext(Dispatchers.IO) { repo.readAllMessages() }
-        }
-    }
-
-    LaunchedEffect(contactsGranted) {
-        contacts = if (contactsGranted) {
-            withContext(Dispatchers.IO) { contactsResolver.loadNames() }
-        } else {
-            emptyMap()
-        }
-    }
-
-    val conversations = remember(messages) { repo.buildConversations(messages) }
-
-    var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
-    var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -222,6 +217,22 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
         }
     }
 
+    LaunchedEffect(permissionsGranted, refreshTick) {
+        if (permissionsGranted) {
+            messages = withContext(Dispatchers.IO) { repo.readAllMessages() }
+        }
+    }
+
+    LaunchedEffect(contactsGranted) {
+        contacts = if (contactsGranted) {
+            withContext(Dispatchers.IO) { contactsResolver.loadNames() }
+        } else {
+            emptyMap()
+        }
+    }
+
+    val conversations = remember(messages) { repo.buildConversations(messages) }
+
     BackHandler(enabled = route != Route.Inbox) {
         route = Route.Inbox
     }
@@ -243,11 +254,12 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                     label = "screen"
                 ) { current ->
                     when (current) {
-                        Route.Inbox -> InboxScreen(
+                        Route.Inbox, Route.Archived -> InboxScreen(
                             messages = messages,
                             conversations = conversations,
                             contacts = contacts,
                             archivedIds = archivedIds,
+                            initialFilter = if (current == Route.Archived) InboxFilter.ARCHIVED else InboxFilter.ALL,
                             onOpenThread = { id ->
                                 route = Route.Thread(id)
                                 scope.launch {
@@ -258,6 +270,14 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                             onCopyCode = { code -> copyToClipboard(context, code) },
                             onShareCode = { code -> shareText(context, code) },
                             onOpenSettings = { route = Route.Settings }
+                        )
+
+                        Route.Blocked -> BlockedScreen(
+                            blocked = blockedKeys.sorted(),
+                            onUnblock = { number ->
+                                settings.setBlocked(number, false)
+                                blockedKeys = settings.blockedKeys()
+                            }
                         )
 
                         Route.Settings -> SettingsScreen(
@@ -299,6 +319,42 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                                 }
                             )
                         }
+                    }
+                }
+
+                if (route !is Route.Thread) {
+                    val selectedTab = when (route) {
+                        Route.Inbox -> 0
+                        Route.Archived -> 1
+                        Route.Blocked -> 2
+                        Route.Settings -> 3
+                        is Route.Thread -> -1
+                    }
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = selectedTab == 0,
+                            onClick = { route = Route.Inbox },
+                            icon = { Icon(Icons.Filled.Email, contentDescription = null) },
+                            label = { Text("پیام‌ها") }
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 1,
+                            onClick = { route = Route.Archived },
+                            icon = { Icon(Icons.Filled.Archive, contentDescription = null) },
+                            label = { Text("بایگانی") }
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 2,
+                            onClick = { route = Route.Blocked },
+                            icon = { Icon(Icons.Filled.Block, contentDescription = null) },
+                            label = { Text("مسدودها") }
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 3,
+                            onClick = { route = Route.Settings },
+                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            label = { Text("تنظیمات") }
+                        )
                     }
                 }
             }

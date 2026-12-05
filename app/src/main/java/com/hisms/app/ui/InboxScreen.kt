@@ -58,13 +58,14 @@ fun InboxScreen(
     conversations: List<Conversation>,
     contacts: Map<String, String>,
     archivedIds: Set<Long>,
+    initialFilter: InboxFilter = InboxFilter.ALL,
     onOpenThread: (Long) -> Unit,
     onCopyCode: (String) -> Unit,
     onShareCode: (String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(InboxFilter.ALL) }
+    var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
 
     val named = remember(conversations, contacts) {
         conversations.map { it.copy(displayName = contactName(contacts, it.address)) }
