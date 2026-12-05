@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,12 +25,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.calculateZoom
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hisms.app.data.MessageCategory
@@ -57,6 +64,8 @@ fun ThreadScreen(
     onSend: (String) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    // Pinch with two fingers over the messages to change text size.
+    var textScale by rememberSaveable { mutableFloatStateOf(1f) }
     val ordered = remember(messages) { messages.sortedByDescending { it.timestamp } }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -93,12 +102,26 @@ fun ThreadScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val zoom = event.calculateZoom()
+                            if (zoom != 1f) {
+                                textScale = (textScale * zoom).coerceIn(0.8f, 2.2f)
+                                event.changes.forEach { it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
+                },
             reverseLayout = true,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)
         ) {
             items(ordered, key = { it.id }) { msg ->
-                MessageBubble(msg)
+                MessageBubble(msg, textScale)
             }
         }
 
