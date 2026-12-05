@@ -41,6 +41,15 @@ class AppSettings(context: Context) {
         prefs.edit().putStringSet("archived", set).apply()
     }
 
+    fun pinnedThreads(): Set<Long> =
+        prefs.getStringSet("pinned", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+
+    fun setPinned(threadId: Long, pinned: Boolean) {
+        val set = prefs.getStringSet("pinned", emptySet()).orEmpty().toMutableSet()
+        if (pinned) set.add(threadId.toString()) else set.remove(threadId.toString())
+        prefs.edit().putStringSet("pinned", set).apply()
+    }
+
     fun blockedKeys(): Set<String> =
         prefs.getStringSet("blocked", emptySet()).orEmpty().toSet()
 

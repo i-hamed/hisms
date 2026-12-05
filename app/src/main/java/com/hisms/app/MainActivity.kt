@@ -10,13 +10,16 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,22 +27,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +51,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -137,6 +141,29 @@ private fun AppRoot() {
     val context = LocalContext.current
     val settings = remember { AppSettings(context) }
     var themeMode by remember { mutableStateOf(settings.themeMode) }
+    val dark = when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
+
+    // Makes the clock, battery and signal icons readable in both themes.
+    DisposableEffect(dark) {
+        val activity = context as? ComponentActivity
+        activity?.enableEdgeToEdge(
+            statusBarStyle = if (dark) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (dark) {
+                SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            }
+        )
+        onDispose {}
+    }
 
     HismsTheme(mode = themeMode) {
         AppContent(settings = settings, onThemeChange = { themeMode = it })
@@ -159,6 +186,7 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
     var contacts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
     var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
+    var pinnedIds by remember { mutableStateOf(settings.pinnedThreads()) }
     var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
 
@@ -253,116 +281,164 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                     )
                 }
 
-                AnimatedContent(
-                    targetState = route,
-                    modifier = Modifier.weight(1f),
-                    label = "screen"
-                ) { current ->
-                    when (current) {
-                        Route.Inbox, Route.Archived -> InboxScreen(
-                            messages = messages,
-                            conversations = conversations,
-                            contacts = contacts,
-                            archivedIds = archivedIds,
-                            initialFilter = if (current == Route.Archived) InboxFilter.ARCHIVED else InboxFilter.ALL,
-                            onOpenThread = { id ->
-                                route = Route.Thread(id)
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { repo.markThreadRead(id) }
-                                    refreshTick++
-                                }
-                            },
-                            onCopyCode = { code -> copyToClipboard(context, code) },
-                            onShareCode = { code -> shareText(context, code) },
-                            onOpenSettings = { route = Route.Settings }
-                        )
-
-                        Route.Blocked -> BlockedScreen(
-                            blocked = blockedKeys.sorted(),
-                            onUnblock = { number ->
-                                settings.setBlocked(number, false)
-                                blockedKeys = settings.blockedKeys()
-                            }
-                        )
-
-                        Route.Settings -> SettingsScreen(
-                            settings = settings,
-                            onThemeChange = onThemeChange,
-                            onBackup = { exportLauncher.launch("hisms-backup.json") },
-                            onRestore = { importLauncher.launch(arrayOf("*/*")) },
-                            onBack = { route = Route.Inbox }
-                        )
-
-                        is Route.Thread -> {
-                            val thread = messages.filter { it.threadId == current.id }
-                            val address = thread.firstOrNull()?.address
-                            val threadId = current.id
-                            ThreadScreen(
-                                title = address?.let { contactName(contacts, it) } ?: "گفتگو",
-                                messages = thread,
-                                isArchived = threadId in archivedIds,
-                                isBlocked = address != null && phoneKey(address) in blockedKeys,
-                                onToggleArchive = {
-                                    settings.setArchived(threadId, threadId !in archivedIds)
-                                    archivedIds = settings.archivedThreads()
-                                    route = Route.Inbox
-                                },
-                                onToggleBlock = {
-                                    if (address != null) {
-                                        settings.setBlocked(address, phoneKey(address) !in blockedKeys)
-                                        blockedKeys = settings.blockedKeys()
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    AnimatedContent(
+                        targetState = route,
+                        modifier = Modifier.fillMaxSize(),
+                        label = "screen"
+                    ) { current ->
+                        when (current) {
+                            Route.Inbox, Route.Archived -> InboxScreen(
+                                messages = messages,
+                                conversations = conversations,
+                                contacts = contacts,
+                                archivedIds = archivedIds,
+                                pinnedIds = pinnedIds,
+                                initialFilter = if (current == Route.Archived) InboxFilter.ARCHIVED else InboxFilter.ALL,
+                                onOpenThread = { id ->
+                                    route = Route.Thread(id)
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { repo.markThreadRead(id) }
+                                        refreshTick++
                                     }
                                 },
-                                onBack = { route = Route.Inbox },
-                                onSend = { text ->
-                                    if (address != null) {
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) { repo.sendSms(address, text) }
-                                            refreshTick++
-                                        }
+                                onCopyCode = { code -> copyToClipboard(context, code) },
+                                onShareCode = { code -> shareText(context, code) },
+                                onTogglePin = { id ->
+                                    settings.setPinned(id, id !in pinnedIds)
+                                    pinnedIds = settings.pinnedThreads()
+                                },
+                                onToggleArchive = { id ->
+                                    settings.setArchived(id, id !in archivedIds)
+                                    archivedIds = settings.archivedThreads()
+                                },
+                                onDeleteThread = { id ->
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { repo.deleteThread(id) }
+                                        settings.setPinned(id, false)
+                                        settings.setArchived(id, false)
+                                        pinnedIds = settings.pinnedThreads()
+                                        archivedIds = settings.archivedThreads()
+                                        refreshTick++
                                     }
                                 }
                             )
+
+                            Route.Blocked -> BlockedScreen(
+                                blocked = blockedKeys.sorted(),
+                                onUnblock = { number ->
+                                    settings.setBlocked(number, false)
+                                    blockedKeys = settings.blockedKeys()
+                                }
+                            )
+
+                            Route.Settings -> SettingsScreen(
+                                settings = settings,
+                                onThemeChange = onThemeChange,
+                                onBackup = { exportLauncher.launch("hisms-backup.json") },
+                                onRestore = { importLauncher.launch(arrayOf("*/*")) },
+                                onBack = { route = Route.Inbox }
+                            )
+
+                            is Route.Thread -> {
+                                val thread = messages.filter { it.threadId == current.id }
+                                val address = thread.firstOrNull()?.address
+                                val threadId = current.id
+                                ThreadScreen(
+                                    title = address?.let { contactName(contacts, it) } ?: "گفتگو",
+                                    messages = thread,
+                                    isArchived = threadId in archivedIds,
+                                    isBlocked = address != null && phoneKey(address) in blockedKeys,
+                                    onToggleArchive = {
+                                        settings.setArchived(threadId, threadId !in archivedIds)
+                                        archivedIds = settings.archivedThreads()
+                                        route = Route.Inbox
+                                    },
+                                    onToggleBlock = {
+                                        if (address != null) {
+                                            settings.setBlocked(address, phoneKey(address) !in blockedKeys)
+                                            blockedKeys = settings.blockedKeys()
+                                        }
+                                    },
+                                    onBack = { route = Route.Inbox },
+                                    onSend = { text ->
+                                        if (address != null) {
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) { repo.sendSms(address, text) }
+                                                refreshTick++
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
-                }
 
-                if (route !is Route.Thread) {
-                    val selectedTab = when (route) {
-                        Route.Inbox -> 0
-                        Route.Archived -> 1
-                        Route.Blocked -> 2
-                        Route.Settings -> 3
-                        is Route.Thread -> -1
-                    }
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = selectedTab == 0,
-                            onClick = { route = Route.Inbox },
-                            icon = { Icon(Icons.Filled.Email, contentDescription = null) },
-                            label = { Text("پیام‌ها") }
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 1,
-                            onClick = { route = Route.Archived },
-                            icon = { Icon(Icons.Filled.Archive, contentDescription = null) },
-                            label = { Text("بایگانی") }
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 2,
-                            onClick = { route = Route.Blocked },
-                            icon = { Icon(Icons.Filled.Block, contentDescription = null) },
-                            label = { Text("مسدودها") }
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == 3,
-                            onClick = { route = Route.Settings },
-                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            label = { Text("تنظیمات") }
+                    if (route !is Route.Thread) {
+                        val selectedTab = when (route) {
+                            Route.Inbox -> 0
+                            Route.Archived -> 1
+                            Route.Blocked -> 2
+                            Route.Settings -> 3
+                            is Route.Thread -> -1
+                        }
+                        FloatingNav(
+                            selected = selectedTab,
+                            onSelect = { route = it },
+                            modifier = Modifier.align(Alignment.BottomCenter)
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        shape = RoundedCornerShape(36.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+        shadowElevation = 12.dp,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            NavigationBarItem(
+                selected = selected == 0,
+                onClick = { onSelect(Route.Inbox) },
+                icon = { Icon(Icons.Filled.Email, contentDescription = null) },
+                label = { Text("پیام‌ها") },
+                modifier = Modifier.weight(1f)
+            )
+            NavigationBarItem(
+                selected = selected == 1,
+                onClick = { onSelect(Route.Archived) },
+                icon = { Icon(Icons.Filled.Archive, contentDescription = null) },
+                label = { Text("بایگانی") },
+                modifier = Modifier.weight(1f)
+            )
+            NavigationBarItem(
+                selected = selected == 2,
+                onClick = { onSelect(Route.Blocked) },
+                icon = { Icon(Icons.Filled.Block, contentDescription = null) },
+                label = { Text("مسدودها") },
+                modifier = Modifier.weight(1f)
+            )
+            NavigationBarItem(
+                selected = selected == 3,
+                onClick = { onSelect(Route.Settings) },
+                icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                label = { Text("تنظیمات") },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

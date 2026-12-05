@@ -86,6 +86,14 @@ class SmsRepository(private val context: Context) {
         )
     }
 
+    fun deleteThread(threadId: Long) {
+        context.contentResolver.delete(
+            Telephony.Sms.CONTENT_URI,
+            "${Telephony.Sms.THREAD_ID} = ?",
+            arrayOf(threadId.toString())
+        )
+    }
+
     fun sendSms(address: String, body: String) {
         val values = ContentValues().apply {
             put(Telephony.Sms.ADDRESS, address)

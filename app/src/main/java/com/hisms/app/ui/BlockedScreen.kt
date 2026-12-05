@@ -1,6 +1,7 @@
 package com.hisms.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +32,7 @@ fun BlockedScreen(blocked: List<String>, onUnblock: (String) -> Unit) {
         if (blocked.isEmpty()) {
             EmptyState("شماره‌ای مسدود نشده است")
         } else {
-            LazyColumn {
+            LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
                 items(blocked, key = { it }) { number ->
                     Row(
                         modifier = Modifier
