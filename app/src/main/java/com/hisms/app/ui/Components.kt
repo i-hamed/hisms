@@ -91,12 +91,14 @@ fun Avatar(text: String, color: Color, sizeDp: Int = 44) {
 fun ConversationRow(
     conversation: Conversation,
     pinned: Boolean,
+    selected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

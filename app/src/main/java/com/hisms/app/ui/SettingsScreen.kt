@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,8 @@ fun SettingsScreen(
     onThemeChange: (String) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    blocked: List<String>,
+    onUnblock: (String) -> Unit,
     onBack: () -> Unit
 ) {
     var theme by remember { mutableStateOf(settings.themeMode) }
@@ -99,6 +102,28 @@ fun SettingsScreen(
         SettingSwitch("گزارش تحویل پیام (✓✓)", delivery) {
             delivery = it
             settings.deliveryReports = it
+        }
+
+        SectionTitle("مسدودها")
+        if (blocked.isEmpty()) {
+            Text(
+                "شماره‌ای مسدود نشده است",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            blocked.forEach { number ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(number, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onUnblock(number) }) {
+                        Text("رفع مسدودی")
+                    }
+                }
+            }
         }
 
         SectionTitle("پشتیبان‌گیری")

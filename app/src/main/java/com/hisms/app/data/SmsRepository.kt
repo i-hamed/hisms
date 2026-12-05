@@ -86,6 +86,16 @@ class SmsRepository(private val context: Context) {
         )
     }
 
+    fun deleteMessages(ids: Set<Long>) {
+        ids.forEach { id ->
+            context.contentResolver.delete(
+                Telephony.Sms.CONTENT_URI,
+                "${Telephony.Sms._ID} = ?",
+                arrayOf(id.toString())
+            )
+        }
+    }
+
     fun deleteThread(threadId: Long) {
         context.contentResolver.delete(
             Telephony.Sms.CONTENT_URI,

@@ -50,6 +50,15 @@ class AppSettings(context: Context) {
         prefs.edit().putStringSet("pinned", set).apply()
     }
 
+    fun pinnedMessages(): Set<Long> =
+        prefs.getStringSet("pinned_msgs", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+
+    fun setPinnedMessage(messageId: Long, pinned: Boolean) {
+        val set = prefs.getStringSet("pinned_msgs", emptySet()).orEmpty().toMutableSet()
+        if (pinned) set.add(messageId.toString()) else set.remove(messageId.toString())
+        prefs.edit().putStringSet("pinned_msgs", set).apply()
+    }
+
     fun blockedKeys(): Set<String> =
         prefs.getStringSet("blocked", emptySet()).orEmpty().toSet()
 
