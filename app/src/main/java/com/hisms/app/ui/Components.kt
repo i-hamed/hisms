@@ -60,7 +60,7 @@ fun AppBackground(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(
-                if (scheme.background.luminance() > 0.5f) {
+                if (scheme.background.red * 0.299f + scheme.background.green * 0.587f + scheme.background.blue * 0.114f > 0.5f) {
                     Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF4EEFF), Color(0xFFFFF1EC)))
                 } else {
                     Brush.verticalGradient(listOf(scheme.background, scheme.surfaceVariant))
