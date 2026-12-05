@@ -99,6 +99,8 @@ fun ThreadScreen(
         messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
     }
 
+    val counterSlot: @Composable () -> Unit = { Text(smsCounter(draft)) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         if (selection.isEmpty()) {
             Row(
@@ -240,9 +242,7 @@ fun ThreadScreen(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(24.dp),
                     placeholder = { Text("پیام…") },
-                    supportingText = {
-                        if (draft.isNotEmpty()) Text(smsCounter(draft))
-                    },
+                    supportingText = if (draft.isEmpty()) null else counterSlot,
                     maxLines = 4
                 )
                 IconButton(onClick = {
