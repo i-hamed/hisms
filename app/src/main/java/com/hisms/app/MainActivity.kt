@@ -86,6 +86,7 @@ import com.hisms.app.sms.Notifications
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -565,17 +566,15 @@ private fun AppContent(
 private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .wrapContentWidth()
+            .padding(bottom = 10.dp),
         shape = RoundedCornerShape(40.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
         shadowElevation = 10.dp
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             PillTab(selected == 0, Icons.Filled.Email, "پیام‌ها") { onSelect(Route.Inbox) }

@@ -36,6 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -113,7 +116,7 @@ fun ConversationRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            DirectionalText(
                 conversation.lastMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -236,6 +239,7 @@ fun OtpCard(
 
 @Composable
 fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
+    val context = LocalContext.current
     val outgoing = !message.isIncoming
     val textColor = if (outgoing) Color.White else MaterialTheme.colorScheme.onSurface
     Row(
@@ -254,12 +258,14 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Text(
-                message.body,
-                color = textColor,
-                fontSize = (16f * scale).sp,
-                lineHeight = (24f * scale).sp
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides directionOf(message.body)) {
+                Text(
+                    linkifiedBody(message.body, context),
+                    color = textColor,
+                    fontSize = (16f * scale).sp,
+                    lineHeight = (24f * scale).sp
+                )
+            }
             if (outgoing) {
                 Text(
                     when {
