@@ -36,6 +36,6 @@ object Categorizer {
 
     fun extractOtp(body: String): String? {
         // Digits next to / : . belong to dates, times or amounts, so they are skipped.
-        return Regex("(?<![\d/:.,])\d{4,8}(?![\d/:.,])").find(body)?.value
+        return Regex("""(?<![\d/:.,])\d{4,8}(?![\d/:.,])""").find(body)?.value
     }
 }
