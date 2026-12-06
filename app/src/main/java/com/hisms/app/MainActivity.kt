@@ -88,6 +88,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hisms.app.ui.AppBackground
@@ -513,6 +514,33 @@ private fun AppContent(
                                 )
                             }
                         }
+                    }
+
+                    // Soft fade at the top and bottom edges, so the list disappears under the header and the bar.
+                    // Only on the list screens: the chat screen keeps its own input bar.
+                    if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(36.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(MaterialTheme.colorScheme.background, Color.Transparent)
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(110.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, MaterialTheme.colorScheme.background)
+                                    )
+                                )
+                        )
                     }
 
                     val inList = route == Route.Inbox || route == Route.Archived
