@@ -2,7 +2,9 @@ package com.hisms.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,7 +60,13 @@ fun AppBackground(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(scheme.background, scheme.surfaceVariant)))
+            .background(
+                if (scheme.background.red * 0.299f + scheme.background.green * 0.587f + scheme.background.blue * 0.114f > 0.5f) {
+                    Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF4EEFF), Color(0xFFFFF1EC)))
+                } else {
+                    Brush.verticalGradient(listOf(scheme.background, scheme.surfaceVariant))
+                }
+            )
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         content()
@@ -77,16 +87,24 @@ fun Avatar(text: String, color: Color, sizeDp: Int = 44) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ConversationRow(conversation: Conversation, onClick: () -> Unit) {
+fun ConversationRow(
+    conversation: Conversation,
+    pinned: Boolean,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(conversation.displayName, categoryColor(conversation.category))
+        if (selected) SelectMark() else Avatar(conversation.displayName, categoryColor(conversation.category))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -105,6 +123,14 @@ fun ConversationRow(conversation: Conversation, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
+            if (pinned) {
+                Icon(
+                    Icons.Filled.PushPin,
+                    contentDescription = "سنجاق‌شده",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
             Text(
                 formatTime(conversation.lastTimestamp),
                 style = MaterialTheme.typography.labelSmall,
@@ -228,7 +254,12 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Text(message.body, color = textColor, fontSize = (16f * scale).sp)
+            Text(
+                message.body,
+                color = textColor,
+                fontSize = (16f * scale).sp,
+                lineHeight = (24f * scale).sp
+            )
             if (outgoing) {
                 Text(
                     when {
@@ -259,5 +290,18 @@ fun EmptyState(text: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+fun SelectMark(sizeDp: Int = 44) {
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
     }
 }

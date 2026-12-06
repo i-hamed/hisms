@@ -40,6 +40,34 @@ class ContactsResolver(private val context: Context) {
         return result
     }
 
+    /** Full contact list (one row per number), sorted by name. Caller must hold READ_CONTACTS. */
+    fun loadList(): List<ContactEntry> {
+        val seen = HashSet<String>()
+        val out = ArrayList<ContactEntry>()
+        try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                ),
+                null,
+                null,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val number = cursor.getString(0) ?: continue
+                    val name = cursor.getString(1) ?: continue
+                    val key = phoneKey(number)
+                    if (key.isNotEmpty() && seen.add(key)) out.add(ContactEntry(name, number))
+                }
+            }
+        } catch (e: SecurityException) {
+            return emptyList()
+        }
+        return out
+    }
+
     /** Looks up one number. Returns null when there is no contact or no permission. */
     fun nameFor(address: String): String? {
         return try {
@@ -61,3 +89,5 @@ class ContactsResolver(private val context: Context) {
         }
     }
 }
+
+data class ContactEntry(val name: String, val number: String)

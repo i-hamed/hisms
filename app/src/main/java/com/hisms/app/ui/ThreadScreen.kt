@@ -1,44 +1,72 @@
 package com.hisms.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
+import kotlinx.coroutines.launch
 import kotlin.math.ceil
 
 /** Approximate SMS count: 160 chars per SMS (70 with non-Latin text), 153/67 per part when split. */
@@ -51,56 +79,129 @@ fun smsCounter(text: String): String {
     return "${text.length} کاراکتر · $segments پیامک"
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ThreadScreen(
     title: String,
     messages: List<SmsMessage>,
+    pinnedMessageIds: Set<Long>,
+    canManage: Boolean,
     isArchived: Boolean,
     isBlocked: Boolean,
     onBack: () -> Unit,
     onToggleArchive: () -> Unit,
     onToggleBlock: () -> Unit,
-    onSend: (String) -> Unit
+    onSend: (String) -> Unit,
+    onTogglePinMessages: (Set<Long>) -> Unit,
+    onDeleteMessages: (Set<Long>) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     // Pinch with two fingers over the messages to change text size.
     var textScale by rememberSaveable { mutableFloatStateOf(1f) }
+    var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+
     val ordered = remember(messages) { messages.sortedByDescending { it.timestamp } }
+    val pinned = remember(messages, pinnedMessageIds) {
+        messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
+    }
+    val counterSlot: @Composable () -> Unit = { Text(smsCounter(draft)) }
+    val selecting = selection.isNotEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
-            }
-            Avatar(title, categoryColor(MessageCategory.PERSONAL), sizeDp = 36)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                title,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onToggleArchive) {
-                Icon(
-                    if (isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive,
-                    contentDescription = if (isArchived) "خروج از بایگانی" else "بایگانی"
+        if (!selecting) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
+                }
+                Avatar(title, categoryColor(MessageCategory.PERSONAL), sizeDp = 36)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    title,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                if (canManage) {
+                    IconButton(onClick = onToggleArchive) {
+                        Icon(
+                            if (isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive,
+                            contentDescription = if (isArchived) "خروج از بایگانی" else "بایگانی"
+                        )
+                    }
+                    IconButton(onClick = onToggleBlock) {
+                        Icon(
+                            Icons.Filled.Block,
+                            contentDescription = if (isBlocked) "رفع مسدودی" else "مسدود کردن",
+                            tint = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
-            IconButton(onClick = onToggleBlock) {
-                Icon(
-                    Icons.Filled.Block,
-                    contentDescription = if (isBlocked) "رفع مسدودی" else "مسدود کردن",
-                    tint = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { selection = emptySet() }) {
+                    Icon(Icons.Filled.Close, contentDescription = "لغو انتخاب")
+                }
+                Text(
+                    selection.size.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
 
+        pinned?.let { p ->
+            Card(
+                onClick = {
+                    val index = ordered.indexOfFirst { it.id == p.id }
+                    if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        p.body,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { onTogglePinMessages(setOf(p.id)) }) {
+                        Icon(Icons.Filled.Close, contentDescription = "برداشتن سنجاق")
+                    }
+                }
+            }
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .pointerInput(Unit) {
@@ -117,43 +218,155 @@ fun ThreadScreen(
                     }
                 },
             reverseLayout = true,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)
+            contentPadding = PaddingValues(vertical = 8.dp)
         ) {
             items(ordered, key = { it.id }) { msg ->
-                MessageBubble(msg, textScale)
+                val isSelected = msg.id in selection
+                val isPinnedMsg = msg.id in pinnedMessageIds
+
+                // Pin mark sits beside the bubble, on the side away from the text
+                val pinMark: @Composable () -> Unit = {
+                    Icon(
+                        Icons.Filled.PushPin,
+                        contentDescription = "سنجاق‌شده",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .padding(top = 6.dp)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
+                        )
+                        .combinedClickable(
+                            onClick = {
+                                if (selecting) {
+                                    selection = if (isSelected) selection - msg.id else selection + msg.id
+                                }
+                            },
+                            onLongClick = {
+                                selection = if (isSelected) selection - msg.id else selection + msg.id
+                            }
+                        )
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (selecting) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (isSelected) Modifier.background(MaterialTheme.colorScheme.primary)
+                                    else Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    if (isPinnedMsg && !msg.isIncoming) pinMark()
+                    Box(modifier = Modifier.weight(1f)) {
+                        MessageBubble(msg, textScale)
+                    }
+                    if (isPinnedMsg && msg.isIncoming) pinMark()
+                }
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp),
-                placeholder = { Text("پیام…") },
-                supportingText = {
-                    if (draft.isNotEmpty()) Text(smsCounter(draft))
-                },
-                maxLines = 4
-            )
-            IconButton(onClick = {
-                val text = draft.trim()
-                if (text.isNotEmpty()) {
-                    onSend(text)
-                    draft = ""
-                }
-            }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "ارسال",
-                    tint = MaterialTheme.colorScheme.primary
+        if (!selecting) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(24.dp),
+                    placeholder = { Text("پیام…") },
+                    supportingText = if (draft.isEmpty()) null else counterSlot,
+                    maxLines = 4
                 )
+                IconButton(onClick = {
+                    val text = draft.trim()
+                    if (text.isNotEmpty()) {
+                        onSend(text)
+                        draft = ""
+                    }
+                }) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "ارسال",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 56.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(36.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shadowElevation = 12.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        onTogglePinMessages(selection)
+                        selection = emptySet()
+                    }) {
+                        Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
+                    }
+                    IconButton(onClick = {
+                        val text = messages
+                            .filter { it.id in selection }
+                            .sortedBy { it.timestamp }
+                            .joinToString("\n") { it.body }
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("text", text))
+                        selection = emptySet()
+                    }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "کپی")
+                    }
+                    IconButton(onClick = { confirmDelete = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("حذف پیام‌ها؟") },
+            text = { Text("${selection.size} پیام از گوشی پاک می‌شوند و برگشتی ندارد.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteMessages(selection)
+                    selection = emptySet()
+                    confirmDelete = false
+                }) {
+                    Text("حذف", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("انصراف") }
+            }
+        )
     }
 }
