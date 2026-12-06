@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +36,8 @@ import com.hisms.app.data.AppSettings
 fun SettingsScreen(
     settings: AppSettings,
     onThemeChange: (String) -> Unit,
+    fontScale: Float,
+    onFontScaleChange: (Float) -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
     blocked: List<String>,
@@ -79,6 +82,24 @@ fun SettingsScreen(
                 )
             }
         }
+
+        SectionTitle("اندازه‌ی متن")
+        var size by remember { mutableStateOf(fontScale) }
+        Text(
+            "${(size * 100).toInt()}٪",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = size,
+            onValueChange = {
+                size = it
+                onFontScaleChange(it)
+            },
+            onValueChangeFinished = { settings.fontScale = size },
+            valueRange = 0.8f..1.5f,
+            steps = 6
+        )
 
         SectionTitle("اعلان‌ها")
         SettingSwitch("اعلان پیام جدید", notify) {

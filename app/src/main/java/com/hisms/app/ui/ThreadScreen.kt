@@ -2,10 +2,13 @@ package com.hisms.app.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.BackHandler
+import com.hisms.app.data.Categorizer
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -89,6 +92,7 @@ fun ThreadScreen(
     isArchived: Boolean,
     isBlocked: Boolean,
     onBack: () -> Unit,
+    onOpenProfile: () -> Unit,
     onToggleArchive: () -> Unit,
     onToggleBlock: () -> Unit,
     onSend: (String) -> Unit,
@@ -103,6 +107,8 @@ fun ThreadScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    // Back leaves selection mode first, instead of closing the app.
+    BackHandler(enabled = selection.isNotEmpty()) { selection = emptySet() }
 
     val ordered = remember(messages) { messages.sortedByDescending { it.timestamp } }
     val pinned = remember(messages, pinnedMessageIds) {
@@ -127,10 +133,12 @@ fun ThreadScreen(
                 Text(
                     title,
                     fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onOpenProfile)
                 )
                 if (canManage) {
                     IconButton(onClick = onToggleArchive) {
@@ -223,6 +231,7 @@ fun ThreadScreen(
             items(ordered, key = { it.id }) { msg ->
                 val isSelected = msg.id in selection
                 val isPinnedMsg = msg.id in pinnedMessageIds
+                val otpCode = if (msg.category == MessageCategory.OTP) Categorizer.extractOtp(msg.body) else null
 
                 // Pin mark sits beside the bubble, on the side away from the text
                 val pinMark: @Composable () -> Unit = {
@@ -274,7 +283,18 @@ fun ThreadScreen(
                     }
                     if (isPinnedMsg && !msg.isIncoming) pinMark()
                     Box(modifier = Modifier.weight(1f)) {
-                        MessageBubble(msg, textScale)
+                        Column {
+                            MessageBubble(msg, textScale)
+                            if (otpCode != null) {
+                                TextButton(onClick = {
+                                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("code", otpCode))
+                                    android.widget.Toast.makeText(context, "کد کپی شد", android.widget.Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Text("کپی کد")
+                                }
+                            }
+                        }
                     }
                     if (isPinnedMsg && msg.isIncoming) pinMark()
                 }

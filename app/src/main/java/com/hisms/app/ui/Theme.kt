@@ -6,10 +6,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.fillMaxSize
 import com.hisms.app.data.MessageCategory
 
 val Blue = Color(0xFF1E6BFF)
@@ -28,9 +31,9 @@ fun categoryColor(category: MessageCategory): Color = when (category) {
     MessageCategory.OTHER -> Color(0xFF8A94A6)
 }
 
-/** mode: "system", "light" or "dark" */
+/** mode: "system", "light" or "dark". fontScale: the user's manual text size. */
 @Composable
-fun HismsTheme(mode: String, content: @Composable () -> Unit) {
+fun HismsTheme(mode: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val dark = when (mode) {
         "dark" -> true
         "light" -> false
@@ -59,14 +62,20 @@ fun HismsTheme(mode: String, content: @Composable () -> Unit) {
             onBackground = Color(0xFF101828)
         )
     }
-    MaterialTheme(colorScheme = scheme) {
-        // Sets the default text color for everything, so text is never black on a dark background.
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = scheme.background,
-            contentColor = scheme.onBackground
-        ) {
-            content()
+
+    val base = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(base.density, base.fontScale * fontScale)
+    ) {
+        MaterialTheme(colorScheme = scheme) {
+            // Sets the default text color for everything, so text is never black on a dark background.
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = scheme.background,
+                contentColor = scheme.onBackground
+            ) {
+                content()
+            }
         }
     }
 }

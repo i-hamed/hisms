@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.net.Uri
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -76,6 +78,7 @@ import com.hisms.app.data.ContactsResolver
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.SmsRepository
 import com.hisms.app.data.backupKey
+import com.hisms.app.data.contactLookupUri
 import com.hisms.app.data.contactName
 import com.hisms.app.data.phoneKey
 import com.hisms.app.sms.DefaultSmsHelper
@@ -86,6 +89,7 @@ import com.hisms.app.ui.ContactsScreen
 import com.hisms.app.ui.HismsTheme
 import com.hisms.app.ui.InboxFilter
 import com.hisms.app.ui.InboxScreen
+import com.hisms.app.ui.ProfileScreen
 import com.hisms.app.ui.SettingsScreen
 import com.hisms.app.ui.ThreadScreen
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +115,7 @@ private sealed interface Route {
     data object Settings : Route
     data class Thread(val id: Long) : Route
     data class Compose(val address: String) : Route
+    data class Profile(val address: String, val threadId: Long?) : Route
 }
 
 private fun smsPermissions(): Array<String> = arrayOf(
@@ -149,6 +154,7 @@ private fun AppRoot() {
     val context = LocalContext.current
     val settings = remember { AppSettings(context) }
     var themeMode by remember { mutableStateOf(settings.themeMode) }
+    var fontScale by remember { mutableStateOf(settings.fontScale) }
     val dark = when (themeMode) {
         "dark" -> true
         "light" -> false
@@ -167,13 +173,21 @@ private fun AppRoot() {
         onDispose {}
     }
 
-    HismsTheme(mode = themeMode) {
-        AppContent(settings = settings, onThemeChange = { themeMode = it })
+    HismsTheme(mode = themeMode, fontScale = fontScale) {
+        AppContent(
+            settings = settings,
+            onThemeChange = { themeMode = it },
+            onFontScaleChange = { fontScale = it }
+        )
     }
 }
 
 @Composable
-private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
+private fun AppContent(
+    settings: AppSettings,
+    onThemeChange: (String) -> Unit,
+    onFontScaleChange: (Float) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { SmsRepository(context) }
@@ -290,6 +304,10 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
     BackHandler(enabled = route != Route.Inbox) {
         route = Route.Inbox
     }
+    // Back leaves selection mode first, instead of closing the app.
+    BackHandler(enabled = selectedConvs.isNotEmpty()) {
+        selectedConvs = emptySet()
+    }
 
     AppBackground {
         if (!permissionsGranted) {
@@ -346,6 +364,10 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                             Route.Settings -> SettingsScreen(
                                 settings = settings,
                                 onThemeChange = onThemeChange,
+                                fontScale = settings.fontScale,
+                                onFontScaleChange = { value ->
+                                    onFontScaleChange(value)
+                                },
                                 onBackup = { exportLauncher.launch("hisms-backup.json") },
                                 onRestore = { importLauncher.launch(arrayOf("*/*")) },
                                 blocked = blockedKeys.sorted(),
@@ -355,6 +377,43 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                                 },
                                 onBack = { route = Route.Inbox }
                             )
+
+                            is Route.Profile -> {
+                                val name = contactName(contacts, current.address)
+                                val blockedNow = phoneKey(current.address) in blockedKeys
+                                ProfileScreen(
+                                    name = name,
+                                    number = current.address,
+                                    hasContact = contactLookupUri(context, current.address) != null,
+                                    isBlocked = blockedNow,
+                                    onBack = {
+                                        route = if (current.threadId != null) Route.Thread(current.threadId) else Route.Inbox
+                                    },
+                                    onCall = {
+                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", current.address, null)))
+                                    },
+                                    onViewOrAddContact = {
+                                        val uri = contactLookupUri(context, current.address)
+                                        if (uri != null) {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                        } else {
+                                            context.startActivity(
+                                                Intent(ContactsContract.Intents.Insert.ACTION)
+                                                    .putExtra(ContactsContract.Intents.Insert.PHONE, current.address)
+                                            )
+                                        }
+                                    },
+                                    onToggleBlock = {
+                                        settings.setBlocked(current.address, !blockedNow)
+                                        blockedKeys = settings.blockedKeys()
+                                        Toast.makeText(
+                                            context,
+                                            if (blockedNow) "رفع مسدودی شد" else "مسدود شد",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                            }
 
                             is Route.Thread, is Route.Compose -> {
                                 val threadId = (current as? Route.Thread)?.id
@@ -377,6 +436,9 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                                     isArchived = threadId != null && threadId in archivedIds,
                                     isBlocked = isBlocked,
                                     onBack = { route = Route.Inbox },
+                                    onOpenProfile = {
+                                        if (address != null) route = Route.Profile(address, threadId)
+                                    },
                                     onToggleArchive = {
                                         if (threadId != null) {
                                             settings.setArchived(threadId, threadId !in archivedIds)
@@ -444,7 +506,7 @@ private fun AppContent(settings: AppSettings, onThemeChange: (String) -> Unit) {
                             },
                             onDelete = { confirmDeleteIds = selectedConvs }
                         )
-                    } else if (route !is Route.Thread && route !is Route.Compose) {
+                    } else if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
                         val selectedTab = when (route) {
                             Route.Inbox, Route.Archived -> 0
                             Route.Contacts -> 1

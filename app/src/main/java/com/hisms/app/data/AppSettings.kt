@@ -32,6 +32,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("delivery", true)
         set(value) { prefs.edit().putBoolean("delivery", value).apply() }
 
+    /** Manual text size multiplier, 0.8 to 1.5. */
+    var fontScale: Float
+        get() = prefs.getFloat("font_scale", 1f)
+        set(value) { prefs.edit().putFloat("font_scale", value).apply() }
+
     fun archivedThreads(): Set<Long> =
         prefs.getStringSet("archived", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 

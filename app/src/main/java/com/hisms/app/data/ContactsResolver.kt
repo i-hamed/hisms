@@ -91,3 +91,21 @@ class ContactsResolver(private val context: Context) {
 }
 
 data class ContactEntry(val name: String, val number: String)
+
+/** The address of the saved contact for this number, or null if there is none. */
+fun contactLookupUri(context: Context, address: String): Uri? {
+    return try {
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
+        context.contentResolver.query(
+            uri,
+            arrayOf(ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.LOOKUP_KEY),
+            null,
+            null,
+            null
+        )?.use { c ->
+            if (c.moveToFirst()) ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1)) else null
+        }
+    } catch (e: SecurityException) {
+        null
+    }
+}
