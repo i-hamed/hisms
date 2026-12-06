@@ -1,10 +1,7 @@
 package com.hisms.app.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-<<<<<<< HEAD
 import androidx.compose.foundation.clickable
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,7 +62,6 @@ enum class InboxFilter(val label: String) {
     ARCHIVED("بایگانی")
 }
 
-<<<<<<< HEAD
 /** Returns the text with every occurrence of the query in bold blue. */
 private fun highlight(text: String, query: String): AnnotatedString = buildAnnotatedString {
     var start = 0
@@ -83,8 +79,6 @@ private fun highlight(text: String, query: String): AnnotatedString = buildAnnot
     }
 }
 
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InboxScreen(
@@ -104,25 +98,11 @@ fun InboxScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
-<<<<<<< HEAD
     val timeFormat = remember { SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()) }
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 
     val named = remember(conversations, contacts) {
         conversations.map { it.copy(displayName = contactName(contacts, it.address)) }
     }
-<<<<<<< HEAD
-=======
-
-    val matchingThreads: Set<Long>? = remember(messages, query) {
-        if (query.isBlank()) null
-        else messages
-            .filter { it.body.contains(query, ignoreCase = true) || it.address.contains(query, ignoreCase = true) }
-            .map { it.threadId }
-            .toSet()
-    }
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 
     val otps = remember(messages, archivedIds) {
         messages
@@ -134,7 +114,6 @@ fun InboxScreen(
             .take(100)
     }
 
-<<<<<<< HEAD
     // Message-level search: every matching message is its own result.
     val results = remember(messages, query) {
         if (query.isBlank()) emptyList()
@@ -144,16 +123,10 @@ fun InboxScreen(
             .take(300)
     }
 
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
     val visible = named
         .filter { conv ->
             val isArchived = conv.threadId in archivedIds
             val matchesArchive = if (filter == InboxFilter.ARCHIVED) isArchived else !isArchived
-<<<<<<< HEAD
-=======
-            val matchesQuery = matchingThreads == null || conv.threadId in matchingThreads
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
             val matchesFilter = when (filter) {
                 InboxFilter.ALL, InboxFilter.OTP, InboxFilter.ARCHIVED -> true
                 InboxFilter.UNREAD -> conv.unreadCount > 0
@@ -162,19 +135,12 @@ fun InboxScreen(
                 InboxFilter.OFFERS -> conv.category == MessageCategory.OFFERS
                 InboxFilter.OTHER -> conv.category == MessageCategory.OTHER
             }
-<<<<<<< HEAD
             matchesArchive && matchesFilter
         }
         .sortedByDescending { it.threadId in pinnedIds }
 
     val visibleIds = visible.map { it.threadId }.toSet()
 
-=======
-            matchesArchive && matchesQuery && matchesFilter
-        }
-        .sortedByDescending { it.threadId in pinnedIds }
-
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
     Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
         if (selected.isEmpty()) {
             Text(
@@ -199,15 +165,11 @@ fun InboxScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.weight(1f))
-<<<<<<< HEAD
                 IconButton(onClick = {
                     // Selects everything visible, or clears the selection if everything is already selected.
                     val allSelected = visibleIds.isNotEmpty() && visibleIds.all { it in selected }
                     onSelectedChange(if (allSelected) emptySet() else visibleIds)
                 }) {
-=======
-                IconButton(onClick = { onSelectedChange(visible.map { it.threadId }.toSet()) }) {
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                     Icon(Icons.Filled.SelectAll, contentDescription = "انتخاب همه")
                 }
             }
@@ -232,23 +194,6 @@ fun InboxScreen(
             Spacer(Modifier.width(4.dp))
             IconButton(onClick = onOpenArchive) {
                 Icon(Icons.Filled.Archive, contentDescription = "بایگانی")
-<<<<<<< HEAD
-=======
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp)
-        ) {
-            items(InboxFilter.entries) { f ->
-                FilterChip(
-                    selected = f == filter,
-                    onClick = { filter = f },
-                    label = { Text(f.label) }
-                )
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -263,7 +208,6 @@ fun InboxScreen(
             if (results.isEmpty()) {
                 EmptyState("چیزی پیدا نشد")
             } else {
-<<<<<<< HEAD
                 LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
                     items(results, key = { it.id }) { msg ->
                         val name = contactName(contacts, msg.address)
@@ -299,29 +243,10 @@ fun InboxScreen(
                                 )
                             }
                         }
-=======
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 120.dp)
-                ) {
-                    items(otps, key = { it.first.id }) { (msg, code) ->
-                        OtpCard(
-                            title = contactName(contacts, msg.address),
-                            code = code,
-                            body = msg.body,
-                            timestamp = msg.timestamp,
-                            isNew = msg.isIncoming && !msg.isRead,
-                            onCopy = { onCopyCode(code) },
-                            onShare = { onShareCode(code) }
-                        )
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                     }
                 }
             }
-        } else if (visible.isEmpty()) {
-            EmptyState("پیامی برای نمایش نیست")
         } else {
-<<<<<<< HEAD
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp)
@@ -379,26 +304,6 @@ fun InboxScreen(
                             }
                         )
                     }
-=======
-            LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
-                items(visible, key = { it.threadId }) { conv ->
-                    val isSelected = conv.threadId in selected
-                    ConversationRow(
-                        conversation = conv,
-                        pinned = conv.threadId in pinnedIds,
-                        selected = isSelected,
-                        onClick = {
-                            if (selected.isNotEmpty()) {
-                                onSelectedChange(if (isSelected) selected - conv.threadId else selected + conv.threadId)
-                            } else {
-                                onOpenThread(conv.threadId)
-                            }
-                        },
-                        onLongClick = {
-                            onSelectedChange(if (isSelected) selected - conv.threadId else selected + conv.threadId)
-                        }
-                    )
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 }
             }
         }

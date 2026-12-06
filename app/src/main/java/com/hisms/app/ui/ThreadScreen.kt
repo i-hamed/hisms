@@ -2,7 +2,6 @@ package com.hisms.app.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
-<<<<<<< HEAD
 import androidx.activity.compose.BackHandler
 import com.hisms.app.data.Categorizer
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -10,10 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
-=======
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -39,10 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
-<<<<<<< HEAD
 import androidx.compose.material.icons.filled.Check
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -113,31 +105,20 @@ fun ThreadScreen(
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
-<<<<<<< HEAD
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     // Back leaves selection mode first, instead of closing the app.
     BackHandler(enabled = selection.isNotEmpty()) { selection = emptySet() }
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 
     val ordered = remember(messages) { messages.sortedByDescending { it.timestamp } }
     val pinned = remember(messages, pinnedMessageIds) {
         messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
     }
-<<<<<<< HEAD
     val counterSlot: @Composable () -> Unit = { Text(smsCounter(draft)) }
     val selecting = selection.isNotEmpty()
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!selecting) {
-=======
-
-    val counterSlot: @Composable () -> Unit = { Text(smsCounter(draft)) }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        if (selection.isEmpty()) {
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -152,18 +133,12 @@ fun ThreadScreen(
                 Text(
                     title,
                     fontWeight = FontWeight.SemiBold,
-<<<<<<< HEAD
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
                         .clickable(onClick = onOpenProfile)
-=======
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
                 )
                 if (canManage) {
                     IconButton(onClick = onToggleArchive) {
@@ -195,70 +170,7 @@ fun ThreadScreen(
                     selection.size.toString(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 )
-                if (canManage) {
-                    IconButton(onClick = onToggleArchive) {
-                        Icon(
-                            if (isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive,
-                            contentDescription = if (isArchived) "خروج از بایگانی" else "بایگانی"
-                        )
-                    }
-                    IconButton(onClick = onToggleBlock) {
-                        Icon(
-                            Icons.Filled.Block,
-                            contentDescription = if (isBlocked) "رفع مسدودی" else "مسدود کردن",
-                            tint = if (isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-<<<<<<< HEAD
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { selection = emptySet() }) {
-                    Icon(Icons.Filled.Close, contentDescription = "لغو انتخاب")
-                }
-                Text(
-                    selection.size.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-=======
-        }
-
-        pinned?.let { p ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        p.body,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(onClick = { onTogglePinMessages(setOf(p.id)) }) {
-                        Icon(Icons.Filled.Close, contentDescription = "برداشتن سنجاق")
-                    }
-                }
             }
         }
 
@@ -318,7 +230,6 @@ fun ThreadScreen(
         ) {
             items(ordered, key = { it.id }) { msg ->
                 val isSelected = msg.id in selection
-<<<<<<< HEAD
                 val isPinnedMsg = msg.id in pinnedMessageIds
                 val otpCode = if (msg.category == MessageCategory.OTP) Categorizer.extractOtp(msg.body) else null
 
@@ -335,9 +246,6 @@ fun ThreadScreen(
                 }
 
                 Row(
-=======
-                Box(
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
@@ -345,11 +253,7 @@ fun ThreadScreen(
                         )
                         .combinedClickable(
                             onClick = {
-<<<<<<< HEAD
                                 if (selecting) {
-=======
-                                if (selection.isNotEmpty()) {
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                                     selection = if (isSelected) selection - msg.id else selection + msg.id
                                 }
                             },
@@ -357,7 +261,6 @@ fun ThreadScreen(
                                 selection = if (isSelected) selection - msg.id else selection + msg.id
                             }
                         )
-<<<<<<< HEAD
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -394,19 +297,11 @@ fun ThreadScreen(
                         }
                     }
                     if (isPinnedMsg && msg.isIncoming) pinMark()
-=======
-                ) {
-                    MessageBubble(msg, textScale)
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 }
             }
         }
 
-<<<<<<< HEAD
         if (!selecting) {
-=======
-        if (selection.isEmpty()) {
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -440,24 +335,15 @@ fun ThreadScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-<<<<<<< HEAD
                     .padding(horizontal = 56.dp, vertical = 10.dp),
-=======
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 shape = RoundedCornerShape(36.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                 shadowElevation = 12.dp
             ) {
                 Row(
-<<<<<<< HEAD
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
-=======
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 ) {
                     IconButton(onClick = {
                         onTogglePinMessages(selection)
@@ -477,11 +363,7 @@ fun ThreadScreen(
                         Icon(Icons.Filled.ContentCopy, contentDescription = "کپی")
                     }
                     IconButton(onClick = { confirmDelete = true }) {
-<<<<<<< HEAD
                         Icon(Icons.Filled.Delete, contentDescription = "حذف", tint = MaterialTheme.colorScheme.error)
-=======
-                        Icon(Icons.Filled.Delete, contentDescription = "حذف")
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                     }
                 }
             }

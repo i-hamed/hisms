@@ -91,7 +91,6 @@ class ContactsResolver(private val context: Context) {
 }
 
 data class ContactEntry(val name: String, val number: String)
-<<<<<<< HEAD
 
 /** The address of the saved contact for this number, or null if there is none. */
 fun contactLookupUri(context: Context, address: String): Uri? {
@@ -110,5 +109,3 @@ fun contactLookupUri(context: Context, address: String): Uri? {
         null
     }
 }
-=======
->>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
