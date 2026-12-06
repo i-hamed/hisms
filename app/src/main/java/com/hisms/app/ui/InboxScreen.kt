@@ -47,6 +47,7 @@ import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.contactName
 import com.hisms.app.data.phoneKey
+import com.hisms.app.data.phoneKey
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -86,6 +87,7 @@ fun InboxScreen(
     messages: List<SmsMessage>,
     conversations: List<Conversation>,
     contacts: Map<String, String>,
+    photos: Map<String, String> = emptyMap(),
     archivedIds: Set<Long>,
     pinnedIds: Set<Long>,
     selected: Set<Long>,
@@ -292,6 +294,7 @@ fun InboxScreen(
                             conversation = conv,
                             pinned = conv.threadId in pinnedIds,
                             selected = isSelected,
+                            photoUri = photos[phoneKey(conv.address)],
                             onClick = {
                                 if (selected.isNotEmpty()) {
                                     onSelectedChange(if (isSelected) selected - conv.threadId else selected + conv.threadId)

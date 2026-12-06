@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
@@ -96,18 +98,29 @@ fun ConversationRow(
     conversation: Conversation,
     pinned: Boolean,
     selected: Boolean = false,
+    photoUri: String? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .drawBehind {
+                // Thin separator between conversations, starting after the picture
+                drawLine(
+                    color = lineColor,
+                    start = Offset(72.dp.toPx(), size.height),
+                    end = Offset(size.width, size.height),
+                    strokeWidth = 0.5.dp.toPx()
+                )
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (selected) SelectMark() else Avatar(conversation.displayName, categoryColor(conversation.category))
+        if (selected) SelectMark() else ContactAvatar(conversation.displayName, photoUri)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

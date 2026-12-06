@@ -143,6 +143,24 @@ private fun allPermissions(): Array<String> {
 private fun hasPermission(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
+private fun isInstalled(context: Context, packageName: String): Boolean =
+    try {
+        context.packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+/** Opens the WhatsApp chat for this number, using the international format (wa.me). */
+private fun openWhatsApp(context: Context, address: String) {
+    val digits = address.filter { it.isDigit() }
+    val international = if (digits.startsWith("0")) "98" + digits.drop(1) else digits
+    context.startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international"))
+            .setPackage("com.whatsapp")
+    )
+}
+
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java)
     clipboard?.setPrimaryClip(ClipData.newPlainText("code", text))
@@ -209,6 +227,7 @@ private fun AppContent(
     var messages by remember { mutableStateOf<List<SmsMessage>>(emptyList()) }
     var contacts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var contactList by remember { mutableStateOf<List<ContactEntry>>(emptyList()) }
+    var contactPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
     var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
     var pinnedIds by remember { mutableStateOf(settings.pinnedThreads()) }
@@ -299,9 +318,13 @@ private fun AppContent(
             val list = withContext(Dispatchers.IO) { contactsResolver.loadList() }
             contactList = list
             contacts = list.flatMap { c -> c.numbers.map { phoneKey(it) to c.name } }.toMap()
+            contactPhotos = list.flatMap { c ->
+                c.numbers.mapNotNull { n -> c.photoUri?.let { phoneKey(n) to it } }
+            }.toMap()
         } else {
             contactList = emptyList()
             contacts = emptyMap()
+            contactPhotos = emptyMap()
         }
     }
 
@@ -341,6 +364,7 @@ private fun AppContent(
                                 messages = messages,
                                 conversations = conversations,
                                 contacts = contacts,
+                                photos = contactPhotos,
                                 archivedIds = archivedIds,
                                 pinnedIds = pinnedIds,
                                 selected = selectedConvs,
@@ -394,6 +418,8 @@ private fun AppContent(
                                     name = name,
                                     number = current.address,
                                     hasContact = contactLookupUri(context, current.address) != null,
+                                    showWhatsApp = isInstalled(context, "com.whatsapp"),
+                                    onWhatsApp = { openWhatsApp(context, current.address) },
                                     isBlocked = blockedNow,
                                     onBack = {
                                         route = if (current.threadId != null) Route.Thread(current.threadId) else Route.Inbox

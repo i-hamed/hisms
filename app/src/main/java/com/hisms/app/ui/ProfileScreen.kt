@@ -35,6 +35,8 @@ fun ProfileScreen(
     name: String,
     number: String,
     hasContact: Boolean,
+    showWhatsApp: Boolean,
+    onWhatsApp: () -> Unit,
     isBlocked: Boolean,
     onBack: () -> Unit,
     onCall: () -> Unit,
@@ -74,6 +76,12 @@ fun ProfileScreen(
             Icon(Icons.Filled.Call, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("تماس")
+        }
+        if (showWhatsApp) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onWhatsApp, modifier = Modifier.fillMaxWidth()) {
+                Text("واتس‌اپ")
+            }
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = onViewOrAddContact, modifier = Modifier.fillMaxWidth()) {
