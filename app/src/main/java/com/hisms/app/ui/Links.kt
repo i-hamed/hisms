@@ -32,7 +32,7 @@ fun directionOf(text: String): LayoutDirection =
  * The message text with two kinds of tappable parts:
  * web links open in the browser, and dial codes such as *100*1# open the phone app.
  */
-fun linkifiedBody(body: String, context: Context): AnnotatedString = buildAnnotatedString {
+fun linkifiedBody(body: String, context: Context, linkColor: Color = Blue): AnnotatedString = buildAnnotatedString {
     var last = 0
     for (match in linkRegex.findAll(body)) {
         append(body.substring(last, match.range.first))
@@ -42,7 +42,7 @@ fun linkifiedBody(body: String, context: Context): AnnotatedString = buildAnnota
         val target = if (isUrl) raw.trimEnd('.', ',', ')', '!', '?', '؛', '،') else raw
         val link = LinkAnnotation.Clickable(
             tag = target,
-            styles = TextLinkStyles(SpanStyle(color = Blue, textDecoration = TextDecoration.Underline)),
+            styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)),
             linkInteractionListener = {
                 val intent = if (isUrl) {
                     Intent(Intent.ACTION_VIEW, Uri.parse(target))

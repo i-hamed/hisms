@@ -3,7 +3,7 @@ package com.hisms.app.data
 object Categorizer {
 
     private val otpKeywords = listOf(
-        "کد", "رمز یکبار", "رمز یک بار", "otp", "verification", "verify",
+        "رمز یکبار", "رمز یک بار", "otp", "verification", "verify",
         "code", "passcode", "one-time", "one time", "کد تایید", "کد ورود"
     )
 
@@ -35,6 +35,7 @@ object Categorizer {
     }
 
     fun extractOtp(body: String): String? {
-        return Regex("\\d{4,8}").find(body)?.value
+        // Digits next to / : . belong to dates, times or amounts, so they are skipped.
+        return Regex("(?<![\d/:.,])\d{4,8}(?![\d/:.,])").find(body)?.value
     }
 }

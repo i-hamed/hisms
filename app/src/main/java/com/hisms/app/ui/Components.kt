@@ -260,7 +260,7 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides directionOf(message.body)) {
                 Text(
-                    linkifiedBody(message.body, context),
+                    linkifiedBody(message.body, context, if (outgoing) Color.White else Blue),
                     color = textColor,
                     fontSize = (16f * scale).sp,
                     lineHeight = (24f * scale).sp
