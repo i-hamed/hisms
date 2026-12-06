@@ -24,7 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+<<<<<<< HEAD
 import androidx.compose.material.icons.filled.Check
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card

@@ -78,7 +78,10 @@ import com.hisms.app.data.ContactsResolver
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.SmsRepository
 import com.hisms.app.data.backupKey
+<<<<<<< HEAD
 import com.hisms.app.data.contactLookupUri
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 import com.hisms.app.data.contactName
 import com.hisms.app.data.phoneKey
 import com.hisms.app.sms.DefaultSmsHelper
@@ -115,7 +118,10 @@ private sealed interface Route {
     data object Settings : Route
     data class Thread(val id: Long) : Route
     data class Compose(val address: String) : Route
+<<<<<<< HEAD
     data class Profile(val address: String, val threadId: Long?) : Route
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 }
 
 private fun smsPermissions(): Array<String> = arrayOf(
@@ -154,12 +160,30 @@ private fun AppRoot() {
     val context = LocalContext.current
     val settings = remember { AppSettings(context) }
     var themeMode by remember { mutableStateOf(settings.themeMode) }
+<<<<<<< HEAD
     var fontScale by remember { mutableStateOf(settings.fontScale) }
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
     val dark = when (themeMode) {
         "dark" -> true
         "light" -> false
         else -> isSystemInDarkTheme()
     }
+<<<<<<< HEAD
+=======
+
+    // Makes the clock, battery and signal icons readable in both themes.
+    DisposableEffect(dark) {
+        val activity = context as? ComponentActivity
+        val style = if (dark) {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
+        activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        onDispose {}
+    }
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 
     // Makes the clock, battery and signal icons readable in both themes.
     DisposableEffect(dark) {
@@ -238,6 +262,7 @@ private fun AppContent(
     val defaultAppLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
+<<<<<<< HEAD
         scope.launch {
             // The system can take a moment to update the default app after the dialog closes.
             repeat(8) {
@@ -246,6 +271,9 @@ private fun AppContent(
                 delay(400)
             }
         }
+=======
+        isDefaultApp = DefaultSmsHelper.isDefault(context)
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -297,9 +325,13 @@ private fun AppContent(
         }
     }
 
+<<<<<<< HEAD
     val conversations: List<Conversation> = remember(messages, blockedKeys) {
         repo.buildConversations(messages).filter { phoneKey(it.address) !in blockedKeys }
     }
+=======
+    val conversations: List<Conversation> = remember(messages) { repo.buildConversations(messages) }
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
 
     BackHandler(enabled = route != Route.Inbox) {
         route = Route.Inbox
@@ -364,10 +396,13 @@ private fun AppContent(
                             Route.Settings -> SettingsScreen(
                                 settings = settings,
                                 onThemeChange = onThemeChange,
+<<<<<<< HEAD
                                 fontScale = settings.fontScale,
                                 onFontScaleChange = { value ->
                                     onFontScaleChange(value)
                                 },
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                                 onBackup = { exportLauncher.launch("hisms-backup.json") },
                                 onRestore = { importLauncher.launch(arrayOf("*/*")) },
                                 blocked = blockedKeys.sorted(),
@@ -378,6 +413,7 @@ private fun AppContent(
                                 onBack = { route = Route.Inbox }
                             )
 
+<<<<<<< HEAD
                             is Route.Profile -> {
                                 val name = contactName(contacts, current.address)
                                 val blockedNow = phoneKey(current.address) in blockedKeys
@@ -415,6 +451,8 @@ private fun AppContent(
                                 )
                             }
 
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                             is Route.Thread, is Route.Compose -> {
                                 val threadId = (current as? Route.Thread)?.id
                                 val address = when (current) {
@@ -436,9 +474,12 @@ private fun AppContent(
                                     isArchived = threadId != null && threadId in archivedIds,
                                     isBlocked = isBlocked,
                                     onBack = { route = Route.Inbox },
+<<<<<<< HEAD
                                     onOpenProfile = {
                                         if (address != null) route = Route.Profile(address, threadId)
                                     },
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                                     onToggleArchive = {
                                         if (threadId != null) {
                                             settings.setArchived(threadId, threadId !in archivedIds)
@@ -450,11 +491,14 @@ private fun AppContent(
                                         if (address != null) {
                                             settings.setBlocked(address, !isBlocked)
                                             blockedKeys = settings.blockedKeys()
+<<<<<<< HEAD
                                             Toast.makeText(
                                                 context,
                                                 if (isBlocked) "رفع مسدودی شد" else "مسدود شد",
                                                 Toast.LENGTH_SHORT
                                             ).show()
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                                         }
                                     },
                                     onSend = { text ->
@@ -501,12 +545,19 @@ private fun AppContent(
                                     .filter { it.threadId in selectedConvs }
                                     .forEach { settings.setBlocked(it.address, true) }
                                 blockedKeys = settings.blockedKeys()
+<<<<<<< HEAD
                                 Toast.makeText(context, "مسدود شد", Toast.LENGTH_SHORT).show()
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                                 selectedConvs = emptySet()
                             },
                             onDelete = { confirmDeleteIds = selectedConvs }
                         )
+<<<<<<< HEAD
                     } else if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
+=======
+                    } else if (route !is Route.Thread && route !is Route.Compose) {
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                         val selectedTab = when (route) {
                             Route.Inbox, Route.Archived -> 0
                             Route.Contacts -> 1
@@ -558,7 +609,11 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
     Surface(
         modifier = modifier
             .fillMaxWidth()
+<<<<<<< HEAD
             .padding(horizontal = 72.dp, vertical = 8.dp),
+=======
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
         shape = RoundedCornerShape(36.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
         shadowElevation = 12.dp,
@@ -575,7 +630,10 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
                 onClick = { onSelect(Route.Inbox) },
                 icon = { Icon(Icons.Filled.Email, contentDescription = null) },
                 label = { Text("پیام‌ها") },
+<<<<<<< HEAD
                 alwaysShowLabel = false,
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 modifier = Modifier.weight(1f)
             )
             NavigationBarItem(
@@ -583,7 +641,10 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
                 onClick = { onSelect(Route.Contacts) },
                 icon = { Icon(Icons.Filled.Contacts, contentDescription = null) },
                 label = { Text("مخاطبین") },
+<<<<<<< HEAD
                 alwaysShowLabel = false,
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 modifier = Modifier.weight(1f)
             )
             NavigationBarItem(
@@ -591,7 +652,10 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
                 onClick = { onSelect(Route.Settings) },
                 icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                 label = { Text("تنظیمات") },
+<<<<<<< HEAD
                 alwaysShowLabel = false,
+=======
+>>>>>>> 444cc215ec4f20dfb14b36ccb685ae23461a6cd7
                 modifier = Modifier.weight(1f)
             )
         }
