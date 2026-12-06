@@ -83,7 +83,14 @@ import com.hisms.app.data.contactName
 import com.hisms.app.data.phoneKey
 import com.hisms.app.sms.DefaultSmsHelper
 import com.hisms.app.sms.Notifications
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.hisms.app.ui.AppBackground
+import com.hisms.app.ui.BrandGradient
 import com.hisms.app.ui.Blue
 import com.hisms.app.ui.ContactsScreen
 import com.hisms.app.ui.HismsTheme
@@ -290,7 +297,7 @@ private fun AppContent(
         if (contactsGranted) {
             val list = withContext(Dispatchers.IO) { contactsResolver.loadList() }
             contactList = list
-            contacts = list.associate { phoneKey(it.number) to it.name }
+            contacts = list.flatMap { c -> c.numbers.map { phoneKey(it) to c.name } }.toMap()
         } else {
             contactList = emptyList()
             contacts = emptyMap()
@@ -356,8 +363,9 @@ private fun AppContent(
                                 contacts = contactList,
                                 granted = contactsGranted,
                                 onOpen = { entry ->
-                                    val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(entry.number) }
-                                    route = if (conv != null) Route.Thread(conv.threadId) else Route.Compose(entry.number)
+                                    val number = entry.numbers.first()
+                                    val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(number) }
+                                    route = if (conv != null) Route.Thread(conv.threadId) else Route.Compose(number)
                                 }
                             )
 
@@ -558,42 +566,44 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 72.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(36.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-        shadowElevation = 12.dp,
-        tonalElevation = 2.dp
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(40.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+        shadowElevation = 10.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            NavigationBarItem(
-                selected = selected == 0,
-                onClick = { onSelect(Route.Inbox) },
-                icon = { Icon(Icons.Filled.Email, contentDescription = null) },
-                label = { Text("پیام‌ها") },
-                alwaysShowLabel = false,
-                modifier = Modifier.weight(1f)
-            )
-            NavigationBarItem(
-                selected = selected == 1,
-                onClick = { onSelect(Route.Contacts) },
-                icon = { Icon(Icons.Filled.Contacts, contentDescription = null) },
-                label = { Text("مخاطبین") },
-                alwaysShowLabel = false,
-                modifier = Modifier.weight(1f)
-            )
-            NavigationBarItem(
-                selected = selected == 2,
-                onClick = { onSelect(Route.Settings) },
-                icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                label = { Text("تنظیمات") },
-                alwaysShowLabel = false,
-                modifier = Modifier.weight(1f)
-            )
+            PillTab(selected == 0, Icons.Filled.Email, "پیام‌ها") { onSelect(Route.Inbox) }
+            PillTab(selected == 1, Icons.Filled.Contacts, "مخاطبین") { onSelect(Route.Contacts) }
+            PillTab(selected == 2, Icons.Filled.Settings, "تنظیمات") { onSelect(Route.Settings) }
+        }
+    }
+}
+
+/** A tab. The active one is a gradient capsule with its name, the others are icons only. */
+@Composable
+private fun PillTab(active: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(28.dp))
+            .then(if (active) Modifier.background(BrandGradient) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (active) 18.dp else 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (active) {
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
         }
     }
 }

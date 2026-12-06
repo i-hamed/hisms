@@ -41,7 +41,7 @@ fun ContactsScreen(
             !granted -> EmptyState("برای دیدن مخاطبین، دسترسی به مخاطبین را بدهید")
             contacts.isEmpty() -> EmptyState("مخاطبی پیدا نشد")
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
-                items(contacts, key = { it.number }) { c ->
+                items(contacts, key = { it.name + it.numbers.first() }) { c ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -49,12 +49,12 @@ fun ContactsScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Avatar(c.name, categoryColor(MessageCategory.PERSONAL), sizeDp = 44)
+                        ContactAvatar(c.name, c.photoUri, sizeDp = 44)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                c.number,
+                                c.numbers.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

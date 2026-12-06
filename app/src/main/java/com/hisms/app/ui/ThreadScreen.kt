@@ -286,13 +286,11 @@ fun ThreadScreen(
                         Column {
                             MessageBubble(msg, textScale)
                             if (otpCode != null) {
-                                TextButton(onClick = {
+                                CodeChip(code = otpCode, onCopy = {
                                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                                     clipboard?.setPrimaryClip(ClipData.newPlainText("code", otpCode))
                                     android.widget.Toast.makeText(context, "کد کپی شد", android.widget.Toast.LENGTH_SHORT).show()
-                                }) {
-                                    Text("کپی کد")
-                                }
+})
                             }
                         }
                     }

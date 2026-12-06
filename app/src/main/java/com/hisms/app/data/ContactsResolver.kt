@@ -12,60 +12,44 @@ fun contactName(contacts: Map<String, String>, address: String): String {
     return if (key.isEmpty()) address else contacts[key] ?: address
 }
 
+/** One saved contact: its name, all of its numbers, and its photo (if it has one). */
+data class ContactEntry(val name: String, val numbers: List<String>, val photoUri: String?)
+
 class ContactsResolver(private val context: Context) {
 
-    /** Loads all phone numbers with their names. Caller must hold READ_CONTACTS. */
-    fun loadNames(): Map<String, String> {
-        val result = HashMap<String, String>()
-        try {
-            context.contentResolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(
-                    ContactsContract.CommonDataKinds.Phone.NUMBER,
-                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
-                ),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val key = phoneKey(cursor.getString(0) ?: continue)
-                    val name = cursor.getString(1) ?: continue
-                    if (key.isNotEmpty()) result.putIfAbsent(key, name)
-                }
-            }
-        } catch (e: SecurityException) {
-            return emptyMap()
-        }
-        return result
-    }
-
-    /** Full contact list (one row per number), sorted by name. Caller must hold READ_CONTACTS. */
+    /** All contacts, sorted by name. Caller must hold READ_CONTACTS. */
     fun loadList(): List<ContactEntry> {
-        val seen = HashSet<String>()
-        val out = ArrayList<ContactEntry>()
+        val byContact = LinkedHashMap<Long, Triple<String, MutableList<String>, String?>>()
         try {
             context.contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                     ContactsContract.CommonDataKinds.Phone.NUMBER,
-                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                    ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
                 ),
                 null,
                 null,
                 "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
-                    val number = cursor.getString(0) ?: continue
+                    val id = cursor.getLong(0)
                     val name = cursor.getString(1) ?: continue
-                    val key = phoneKey(number)
-                    if (key.isNotEmpty() && seen.add(key)) out.add(ContactEntry(name, number))
+                    val number = cursor.getString(2) ?: continue
+                    val photo = cursor.getString(3)
+                    val entry = byContact.getOrPut(id) { Triple(name, mutableListOf(), photo) }
+                    if (phoneKey(number).isNotEmpty() && entry.second.none { phoneKey(it) == phoneKey(number) }) {
+                        entry.second.add(number)
+                    }
                 }
             }
         } catch (e: SecurityException) {
             return emptyList()
         }
-        return out
+        return byContact.values
+            .filter { it.second.isNotEmpty() }
+            .map { ContactEntry(it.first, it.second, it.third) }
     }
 
     /** Looks up one number. Returns null when there is no contact or no permission. */
@@ -89,8 +73,6 @@ class ContactsResolver(private val context: Context) {
         }
     }
 }
-
-data class ContactEntry(val name: String, val number: String)
 
 /** The address of the saved contact for this number, or null if there is none. */
 fun contactLookupUri(context: Context, address: String): Uri? {
