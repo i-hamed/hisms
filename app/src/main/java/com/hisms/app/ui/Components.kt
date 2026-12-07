@@ -287,7 +287,12 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                         else -> "ارسال شد"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (message.failed) Color(0xFFFFB4AB) else textColor.copy(alpha = 0.7f),
+                    color = when {
+                        message.failed -> Color(0xFFFFB4AB)
+                        message.status == 0 -> Color(0xFFBBF7D0)
+                        else -> textColor.copy(alpha = 0.7f)
+                    },
+                    fontWeight = if (message.status == 0 || message.failed) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.align(Alignment.End)
                 )
             }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -191,21 +192,25 @@ fun SettingsScreen(
                             .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        FontTile("پیش‌فرض", "default", FontFamily.Default, font == "default") {
-                            font = "default"
-                            settings.fontKey = "default"
-                            onFontChange("default")
+                        listOf(
+                            "default" to "پیش‌فرض",
+                            "condensed" to "فشرده",
+                            "light" to "نازک",
+                            "medium" to "متوسط"
+                        ).forEach { (key, label) ->
+                            FontTile(label, key, systemFontFamily(key), font == key) {
+                                font = key
+                                settings.fontKey = key
+                                onFontChange(key)
+                            }
                         }
-                        FontTile("سریف", "serif", FontFamily.Serif, font == "serif") {
-                            font = "serif"
-                            settings.fontKey = "serif"
-                            onFontChange("serif")
-                        }
-                        FontTile("ساده", "mono", FontFamily.Monospace, font == "mono") {
-                            font = "mono"
-                            settings.fontKey = "mono"
-                            onFontChange("mono")
-                        }
+                    }
+                }
+
+                SectionLabel("دسته‌بندی‌ها")
+                SettingsCard {
+                    SwitchRow(Icons.Filled.FilterList, Color(0xFF3B82F6), "نوار دسته‌بندی بالای پیام‌ها", settings.showCategoryChips) {
+                        settings.showCategoryChips = it
                     }
                 }
 
@@ -540,7 +545,7 @@ private fun FontTile(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .width(92.dp)
+                .width(72.dp)
                 .height(72.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .border(

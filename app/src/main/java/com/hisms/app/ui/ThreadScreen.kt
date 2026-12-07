@@ -70,7 +70,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
 import kotlin.math.ceil
 
 /** Approximate SMS count: 160 chars per SMS (70 with non-Latin text), 153/67 per part when split. */
@@ -104,6 +106,13 @@ fun ThreadScreen(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var flashId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(flashId) {
+        if (flashId != null) {
+            delay(2000)
+            flashId = null
+        }
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -179,6 +188,7 @@ fun ThreadScreen(
         pinned?.let { p ->
             Card(
                 onClick = {
+                    flashId = p.id
                     val index = ordered.indexOfFirst { it.id == p.id }
                     if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
                 },
@@ -251,7 +261,9 @@ fun ThreadScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
+                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else if (msg.id == flashId) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            else Color.Transparent
                         )
                         .combinedClickable(
                             onClick = {

@@ -42,7 +42,12 @@ class AppSettings(context: Context) {
         get() = prefs.getString("accent", "ocean") ?: "ocean"
         set(value) { prefs.edit().putString("accent", value).apply() }
 
-    /** Font name: default, serif or mono. */
+    /** Whether the category chips show above the conversation list. */
+    var showCategoryChips: Boolean
+        get() = prefs.getBoolean("show_chips", true)
+        set(value) { prefs.edit().putBoolean("show_chips", value).apply() }
+
+    /** Font name: default, condensed, light or medium. */
     var fontKey: String
         get() = prefs.getString("font", "default") ?: "default"
         set(value) { prefs.edit().putString("font", value).apply() }

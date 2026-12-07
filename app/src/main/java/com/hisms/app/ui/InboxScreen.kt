@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -56,6 +58,17 @@ import com.hisms.app.data.phoneKey
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun filterColor(filter: InboxFilter): Color = when (filter) {
+    InboxFilter.ALL -> Color(0xFF1E6BFF)
+    InboxFilter.UNREAD -> Color(0xFFEF4444)
+    InboxFilter.OTP -> Color(0xFF8B5CF6)
+    InboxFilter.PERSONAL -> Color(0xFF10B981)
+    InboxFilter.BANK -> Color(0xFF3B82F6)
+    InboxFilter.OFFERS -> Color(0xFFEC4899)
+    InboxFilter.OTHER -> Color(0xFF64748B)
+    InboxFilter.ARCHIVED -> Color(0xFFF59E0B)
+}
 
 enum class InboxFilter(val label: String) {
     ALL("همه"),
@@ -94,6 +107,7 @@ fun InboxScreen(
     contacts: Map<String, String>,
     photos: Map<String, String> = emptyMap(),
     listState: LazyListState = rememberLazyListState(),
+    showChips: Boolean = true,
     archivedIds: Set<Long>,
     pinnedIds: Set<Long>,
     selected: Set<Long>,
@@ -208,11 +222,11 @@ fun InboxScreen(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("بایگانی") }, onClick = { menuOpen = false; onOpenArchive() })
-                    DropdownMenuItem(text = { Text("مسدودها") }, onClick = { menuOpen = false; onOpenBlocked() })
-                    DropdownMenuItem(text = { Text("سطل زباله") }, onClick = { menuOpen = false; onOpenTrash() })
-                    DropdownMenuItem(text = { Text("تنظیمات") }, onClick = { menuOpen = false; onOpenSettings() })
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(28.dp)) {
+                    DropdownMenuItem(text = { Text("بایگانی") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenArchive() })
+                    DropdownMenuItem(text = { Text("مسدودها") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenBlocked() })
+                    DropdownMenuItem(text = { Text("سطل زباله") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenTrash() })
+                    DropdownMenuItem(text = { Text("تنظیمات") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenSettings() })
                 }
             }
         }
@@ -267,7 +281,7 @@ fun InboxScreen(
                 }
             }
         } else {
-            LazyRow(
+            if (showChips) LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
@@ -275,7 +289,14 @@ fun InboxScreen(
                     FilterChip(
                         selected = f == filter,
                         onClick = { filter = f },
-                        label = { Text(f.label) }
+                        shape = RoundedCornerShape(50),
+                        label = { Text(f.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = filterColor(f).copy(alpha = 0.12f),
+                            labelColor = filterColor(f),
+                            selectedContainerColor = filterColor(f),
+                            selectedLabelColor = Color.White
+                        )
                     )
                 }
             }

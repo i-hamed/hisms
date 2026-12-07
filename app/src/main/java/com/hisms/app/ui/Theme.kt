@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import android.graphics.Typeface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,12 +54,20 @@ fun categoryColor(category: MessageCategory): Color = when (category) {
     MessageCategory.OTHER -> Color(0xFF8A94A6)
 }
 
+/**
+ * Font choices. These are the phone's own font families, so Persian letters keep their shapes.
+ * "default" is the phone's standard font.
+ */
+fun systemFontFamily(key: String): FontFamily = when (key) {
+    "condensed" -> FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
+    "light" -> FontFamily(Typeface.create("sans-serif-light", Typeface.NORMAL))
+    "medium" -> FontFamily(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+    else -> FontFamily.Default
+}
+
 private fun typographyFor(fontKey: String): Typography {
-    val family = when (fontKey) {
-        "serif" -> FontFamily.Serif
-        "mono" -> FontFamily.Monospace
-        else -> return Typography()
-    }
+    val family = systemFontFamily(fontKey)
+    if (family == FontFamily.Default) return Typography()
     val b = Typography()
     return Typography(
         displayLarge = b.displayLarge.copy(fontFamily = family),

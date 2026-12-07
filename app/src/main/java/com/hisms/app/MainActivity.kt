@@ -696,7 +696,7 @@ private fun AppContent(
                         )
                     } else if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
                         val selectedTab = when (route) {
-                            Route.Inbox, Route.Archived -> 0
+                            Route.Inbox -> 0
                             Route.Contacts -> 1
                             Route.Settings -> 2
                             else -> -1
