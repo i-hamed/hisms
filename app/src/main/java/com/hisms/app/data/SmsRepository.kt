@@ -24,7 +24,8 @@ class SmsRepository(private val context: Context) {
             Telephony.Sms.DATE,
             Telephony.Sms.TYPE,
             Telephony.Sms.READ,
-            Telephony.Sms.STATUS
+            Telephony.Sms.STATUS,
+            Telephony.Sms.SUBSCRIPTION_ID
         )
 
         context.contentResolver.query(
@@ -48,7 +49,8 @@ class SmsRepository(private val context: Context) {
                     isRead = cursor.getInt(6) == 1,
                     category = Categorizer.categorize(body, address),
                     status = cursor.getInt(7),
-                    failed = type == Telephony.Sms.MESSAGE_TYPE_FAILED
+                    failed = type == Telephony.Sms.MESSAGE_TYPE_FAILED,
+                    subId = cursor.getInt(8)
                 )
             }
         }
@@ -121,8 +123,11 @@ class SmsRepository(private val context: Context) {
         )
     }
 
-    /** Sends a text. Returns null on success, or a short error message instead of crashing. */
-    fun sendSms(address: String, body: String): String? {
+    /**
+     * Sends a text. subId is the SIM to use (-1 for the default SIM).
+     * Returns null on success, or a short error message instead of crashing.
+     */
+    fun sendSms(address: String, body: String, subId: Int = -1): String? {
         return try {
             val now = System.currentTimeMillis()
             val values = ContentValues().apply {
@@ -131,18 +136,24 @@ class SmsRepository(private val context: Context) {
                 put(Telephony.Sms.DATE, now)
                 put(Telephony.Sms.READ, 1)
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
             }
             // Store first so the message appears in the thread immediately.
             val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
                 ?: return "could not save the message"
             val id = ContentUris.parseId(uri)
 
-            val manager = smsManager()
+            val manager = if (subId >= 0) {
+                SmsManager.getSmsManagerForSubscriptionId(subId)
+            } else {
+                smsManager()
+            }
             val parts = manager.divideMessage(body)
             val wantReport = AppSettings(context).deliveryReports
 
             val sentIntent = Intent(context, SmsSentReceiver::class.java)
                 .putExtra(SmsSentReceiver.EXTRA_ID, id)
+                .putExtra(SmsSentReceiver.EXTRA_SUB, subId)
             val sentPending = PendingIntent.getBroadcast(
                 context, id.toInt(), sentIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -159,10 +170,8 @@ class SmsRepository(private val context: Context) {
             }
 
             if (parts.size == 1) {
-                // Short message: the standard call, which the carrier's delivery report expects.
                 manager.sendTextMessage(address, null, body, sentPending, deliverPending)
             } else {
-                // Long message: one intent per part.
                 val sentList = ArrayList<PendingIntent>(parts.size)
                 repeat(parts.size) { sentList.add(sentPending) }
                 var deliveryList: ArrayList<PendingIntent>? = null

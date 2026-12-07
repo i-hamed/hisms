@@ -619,7 +619,9 @@ private fun AppContent(
                                     onSend = { text ->
                                         if (address != null) {
                                             scope.launch {
-                                                val error = withContext(Dispatchers.IO) { repo.sendSms(address, text) }
+                                                val error = withContext(Dispatchers.IO) {
+                                                repo.sendSms(address, text, thread.lastOrNull { it.subId >= 0 }?.subId ?: -1)
+                                            }
                                             if (error != null) {
                                                 Toast.makeText(context, "ارسال نشد: $error", Toast.LENGTH_LONG).show()
                                             }

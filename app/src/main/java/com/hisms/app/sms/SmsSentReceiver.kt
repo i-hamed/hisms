@@ -11,9 +11,12 @@ import android.widget.Toast
 
 class SmsSentReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (resultCode == Activity.RESULT_OK) return
-
         val id = intent.getLongExtra(EXTRA_ID, -1L)
+        val sub = intent.getIntExtra(EXTRA_SUB, -1)
+        if (resultCode == Activity.RESULT_OK) {
+            Toast.makeText(context, "ارسال شد (شناسه‌ی سیم: $sub)", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (id >= 0) {
             val values = ContentValues().apply {
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_FAILED)
@@ -28,5 +31,6 @@ class SmsSentReceiver : BroadcastReceiver() {
 
     companion object {
         const val EXTRA_ID = "message_id"
+        const val EXTRA_SUB = "sub_id"
     }
 }
