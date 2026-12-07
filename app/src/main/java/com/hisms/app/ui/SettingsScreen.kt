@@ -107,17 +107,17 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    ThemeTile("روشن", "light", theme) {
+                    ThemeTile("روشن", "light", theme == "light") {
                         theme = "light"
                         settings.themeMode = "light"
                         onThemeChange("light")
                     }
-                    ThemeTile("تیره", "dark", theme) {
+                    ThemeTile("تیره", "dark", theme == "dark") {
                         theme = "dark"
                         settings.themeMode = "dark"
                         onThemeChange("dark")
                     }
-                    ThemeTile("خودکار", "system", theme) {
+                    ThemeTile("خودکار", "system", theme == "system") {
                         theme = "system"
                         settings.themeMode = "system"
                         onThemeChange("system")
