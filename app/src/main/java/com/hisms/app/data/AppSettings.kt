@@ -37,6 +37,29 @@ class AppSettings(context: Context) {
         get() = prefs.getFloat("font_scale", 1f)
         set(value) { prefs.edit().putFloat("font_scale", value).apply() }
 
+    /** Accent colour name: ocean, violet, lagoon, sunset or rose. */
+    var accentKey: String
+        get() = prefs.getString("accent", "ocean") ?: "ocean"
+        set(value) { prefs.edit().putString("accent", value).apply() }
+
+    /** Font name: default, serif or mono. */
+    var fontKey: String
+        get() = prefs.getString("font", "default") ?: "default"
+        set(value) { prefs.edit().putString("font", value).apply() }
+
+    fun mutedKeys(): Set<String> =
+        prefs.getStringSet("muted", emptySet()).orEmpty().toSet()
+
+    fun isMuted(address: String): Boolean = phoneKey(address) in mutedKeys()
+
+    fun setMuted(address: String, muted: Boolean) {
+        val key = phoneKey(address)
+        if (key.isEmpty()) return
+        val set = prefs.getStringSet("muted", emptySet()).orEmpty().toMutableSet()
+        if (muted) set.add(key) else set.remove(key)
+        prefs.edit().putStringSet("muted", set).apply()
+    }
+
     fun archivedThreads(): Set<Long> =
         prefs.getStringSet("archived", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 

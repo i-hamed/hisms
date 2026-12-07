@@ -39,6 +39,8 @@ class SmsReceiver : BroadcastReceiver() {
         val code = if (isOtp) Categorizer.extractOtp(body) else null
         val title = ContactsResolver(context).nameFor(address) ?: address
 
-        Notifications.showIncoming(context, title, body, code, settings)
+        if (!settings.isMuted(address)) {
+            Notifications.showIncoming(context, title, body, code, settings)
+        }
     }
 }

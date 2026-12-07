@@ -102,7 +102,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hisms.app.ui.AppBackground
-import com.hisms.app.ui.BrandGradient
+import com.hisms.app.ui.brandGradient
 import com.hisms.app.ui.Blue
 import com.hisms.app.ui.ContactsScreen
 import com.hisms.app.ui.HismsTheme
@@ -194,6 +194,8 @@ private fun AppRoot() {
     val settings = remember { AppSettings(context) }
     var themeMode by remember { mutableStateOf(settings.themeMode) }
     var fontScale by remember { mutableStateOf(settings.fontScale) }
+    var accent by remember { mutableStateOf(settings.accentKey) }
+    var font by remember { mutableStateOf(settings.fontKey) }
     val dark = when (themeMode) {
         "dark" -> true
         "light" -> false
@@ -212,11 +214,18 @@ private fun AppRoot() {
         onDispose {}
     }
 
-    HismsTheme(mode = themeMode, fontScale = fontScale) {
+    HismsTheme(
+        mode = themeMode,
+        fontScale = fontScale,
+        accentKey = accent,
+        fontKey = font
+    ) {
         AppContent(
             settings = settings,
             onThemeChange = { themeMode = it },
-            onFontScaleChange = { fontScale = it }
+            onFontScaleChange = { fontScale = it },
+            onAccentChange = { accent = it },
+            onFontChange = { font = it }
         )
     }
 }
@@ -225,7 +234,9 @@ private fun AppRoot() {
 private fun AppContent(
     settings: AppSettings,
     onThemeChange: (String) -> Unit,
-    onFontScaleChange: (Float) -> Unit
+    onFontScaleChange: (Float) -> Unit,
+    onAccentChange: (String) -> Unit,
+    onFontChange: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -246,6 +257,7 @@ private fun AppContent(
     var pinnedIds by remember { mutableStateOf(settings.pinnedThreads()) }
     var pinnedMsgIds by remember { mutableStateOf(settings.pinnedMessages()) }
     var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
+    var mutedKeys by remember { mutableStateOf(settings.mutedKeys()) }
     var selectedConvs by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDeleteIds by remember { mutableStateOf<Set<Long>?>(null) }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
@@ -465,13 +477,12 @@ private fun AppContent(
                             )
 
                             Route.Settings -> SettingsScreen(
-                                isDefault = isDefaultApp,
                                 settings = settings,
                                 onThemeChange = onThemeChange,
                                 fontScale = settings.fontScale,
-                                onFontScaleChange = { value ->
-                                    onFontScaleChange(value)
-                                },
+                                onFontScaleChange = onFontScaleChange,
+                                onAccentChange = onAccentChange,
+                                onFontChange = onFontChange,
                                 onBackup = { exportLauncher.launch("hisms-backup.json") },
                                 onRestore = { importLauncher.launch(arrayOf("*/*")) },
                                 blocked = blockedKeys.sorted(),
@@ -479,24 +490,34 @@ private fun AppContent(
                                     settings.setBlocked(number, false)
                                     blockedKeys = settings.blockedKeys()
                                 },
+                                isDefault = isDefaultApp,
                                 onBack = { route = Route.Inbox }
                             )
 
                             is Route.Profile -> {
                                 val name = contactName(contacts, current.address)
                                 val blockedNow = phoneKey(current.address) in blockedKeys
+                                val tid = current.threadId
                                 ProfileScreen(
                                     name = name,
                                     number = current.address,
+                                    photoUri = contactPhotos[phoneKey(current.address)],
                                     hasContact = contactLookupUri(context, current.address) != null,
                                     showWhatsApp = isInstalled(context, "com.whatsapp") && hasWhatsAppProfile(context, current.address),
                                     onWhatsApp = { openWhatsApp(context, current.address) },
                                     isBlocked = blockedNow,
+                                    threadId = tid,
+                                    pinned = tid != null && tid in pinnedIds,
+                                    archived = tid != null && tid in archivedIds,
+                                    muted = phoneKey(current.address) in mutedKeys,
                                     onBack = {
-                                        route = if (current.threadId != null) Route.Thread(current.threadId) else Route.Inbox
+                                        route = if (tid != null) Route.Thread(tid) else Route.Inbox
                                     },
                                     onCall = {
                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", current.address, null)))
+                                    },
+                                    onMessage = {
+                                        route = if (tid != null) Route.Thread(tid) else Route.Compose(current.address)
                                     },
                                     onViewOrAddContact = {
                                         val uri = contactLookupUri(context, current.address)
@@ -517,6 +538,36 @@ private fun AppContent(
                                             if (blockedNow) "رفع مسدودی شد" else "مسدود شد",
                                             Toast.LENGTH_SHORT
                                         ).show()
+                                    },
+                                    onTogglePin = {
+                                        if (tid != null) {
+                                            settings.setPinned(tid, tid !in pinnedIds)
+                                            pinnedIds = settings.pinnedThreads()
+                                        }
+                                    },
+                                    onToggleArchive = {
+                                        if (tid != null) {
+                                            settings.setArchived(tid, tid !in archivedIds)
+                                            archivedIds = settings.archivedThreads()
+                                        }
+                                    },
+                                    onToggleMute = {
+                                        settings.setMuted(current.address, phoneKey(current.address) !in mutedKeys)
+                                        mutedKeys = settings.mutedKeys()
+                                    },
+                                    onCopyNumber = {
+                                        copyToClipboard(context, current.address)
+                                    },
+                                    onDeleteConversation = {
+                                        if (tid != null) {
+                                            trash.add(messages.filter { it.threadId == tid })
+                                            trashItems = trash.load()
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) { repo.deleteThread(tid) }
+                                                route = Route.Inbox
+                                                refreshTick++
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -719,7 +770,7 @@ private fun PillTab(active: Boolean, icon: ImageVector, label: String, onClick: 
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(28.dp))
-            .then(if (active) Modifier.background(BrandGradient) else Modifier)
+            .then(if (active) Modifier.background(brandGradient()) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = if (active) 18.dp else 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

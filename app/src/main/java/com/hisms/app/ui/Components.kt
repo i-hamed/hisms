@@ -157,7 +157,7 @@ fun ConversationRow(
                     modifier = Modifier
                         .padding(top = 4.dp)
                         .clip(CircleShape)
-                        .background(BrandGradient)
+                        .background(brandGradient())
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -199,7 +199,7 @@ fun OtpCard(
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(BrandGradient)
+                            .background(brandGradient())
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                     Spacer(Modifier.width(6.dp))
@@ -216,7 +216,7 @@ fun OtpCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(BrandGradient)
+                        .background(brandGradient())
                         .clickable(onClick = onCopy)
                         .padding(vertical = 14.dp, horizontal = 16.dp),
                     contentAlignment = Alignment.Center
@@ -266,7 +266,7 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                 .widthIn(max = 280.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .then(
-                    if (outgoing) Modifier.background(BrandGradient)
+                    if (outgoing) Modifier.background(brandGradient())
                     else Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
