@@ -121,44 +121,62 @@ class SmsRepository(private val context: Context) {
         )
     }
 
-    fun sendSms(address: String, body: String) {
-        val values = ContentValues().apply {
-            put(Telephony.Sms.ADDRESS, address)
-            put(Telephony.Sms.BODY, body)
-            put(Telephony.Sms.DATE, System.currentTimeMillis())
-            put(Telephony.Sms.READ, 1)
-            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-        }
-        // Store first so the message appears in the thread immediately.
-        val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values) ?: return
-        val id = ContentUris.parseId(uri)
+    /** Sends a text. Returns null on success, or a short error message instead of crashing. */
+    fun sendSms(address: String, body: String): String? {
+        return try {
+            val now = System.currentTimeMillis()
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, address)
+                put(Telephony.Sms.BODY, body)
+                put(Telephony.Sms.DATE, now)
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+            }
+            // Store first so the message appears in the thread immediately.
+            val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+                ?: return "could not save the message"
+            val id = ContentUris.parseId(uri)
 
-        val manager = smsManager()
-        val parts = manager.divideMessage(body)
+            val manager = smsManager()
+            val parts = manager.divideMessage(body)
+            val wantReport = AppSettings(context).deliveryReports
 
-        val sentIntent = Intent(context, SmsSentReceiver::class.java)
-            .putExtra(SmsSentReceiver.EXTRA_ID, id)
-        val sentPending = PendingIntent.getBroadcast(
-            context, id.toInt(), sentIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val sentList = ArrayList<PendingIntent>(parts.size)
-        repeat(parts.size) { sentList.add(sentPending) }
-
-        var deliveryList: ArrayList<PendingIntent>? = null
-        if (AppSettings(context).deliveryReports) {
-            val deliverIntent = Intent(context, DeliveryReceiver::class.java)
+            val sentIntent = Intent(context, SmsSentReceiver::class.java)
                 .putExtra(SmsSentReceiver.EXTRA_ID, id)
-            val deliverPending = PendingIntent.getBroadcast(
-                context, id.toInt() + 1, deliverIntent,
+            val sentPending = PendingIntent.getBroadcast(
+                context, id.toInt(), sentIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            deliveryList = ArrayList<PendingIntent>(parts.size).also { list ->
-                repeat(parts.size) { list.add(deliverPending) }
-            }
-        }
 
-        manager.sendMultipartTextMessage(address, null, parts, sentList, deliveryList)
+            var deliverPending: PendingIntent? = null
+            if (wantReport) {
+                val deliverIntent = Intent(context, DeliveryReceiver::class.java)
+                    .putExtra(SmsSentReceiver.EXTRA_ID, id)
+                deliverPending = PendingIntent.getBroadcast(
+                    context, id.toInt() + 1, deliverIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            }
+
+            if (parts.size == 1) {
+                // Short message: the standard call, which the carrier's delivery report expects.
+                manager.sendTextMessage(address, null, body, sentPending, deliverPending)
+            } else {
+                // Long message: one intent per part.
+                val sentList = ArrayList<PendingIntent>(parts.size)
+                repeat(parts.size) { sentList.add(sentPending) }
+                var deliveryList: ArrayList<PendingIntent>? = null
+                if (deliverPending != null) {
+                    deliveryList = ArrayList<PendingIntent>(parts.size).also { list ->
+                        repeat(parts.size) { list.add(deliverPending) }
+                    }
+                }
+                manager.sendMultipartTextMessage(address, null, parts, sentList, deliveryList)
+            }
+            null
+        } catch (e: Throwable) {
+            "${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+        }
     }
 
     @Suppress("DEPRECATION")
