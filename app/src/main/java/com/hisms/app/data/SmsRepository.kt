@@ -1,6 +1,8 @@
 package com.hisms.app.data
 
 import android.app.PendingIntent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -143,7 +145,11 @@ class SmsRepository(private val context: Context) {
                 ?: return "could not save the message"
             val id = ContentUris.parseId(uri)
 
-            val manager = if (subId >= 0) {
+            // Choosing a SIM needs READ_PHONE_STATE. Without it, the default SIM is used.
+            val canPickSim = subId >= 0 && ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.READ_PHONE_STATE
+            ) == PackageManager.PERMISSION_GRANTED
+            val manager = if (canPickSim) {
                 SmsManager.getSmsManagerForSubscriptionId(subId)
             } else {
                 smsManager()

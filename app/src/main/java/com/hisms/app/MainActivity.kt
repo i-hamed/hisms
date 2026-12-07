@@ -146,7 +146,7 @@ private fun smsPermissions(): Array<String> = arrayOf(
 )
 
 private fun allPermissions(): Array<String> {
-    val list = mutableListOf(*smsPermissions(), Manifest.permission.READ_CONTACTS)
+    val list = mutableListOf(*smsPermissions(), Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         list.add(Manifest.permission.POST_NOTIFICATIONS)
     }
