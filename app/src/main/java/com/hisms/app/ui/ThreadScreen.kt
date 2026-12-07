@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +89,8 @@ fun ThreadScreen(
     title: String,
     messages: List<SmsMessage>,
     pinnedMessageIds: Set<Long>,
+    textScale: Float,
+    onTextScaleChange: (Float) -> Unit,
     canManage: Boolean,
     isArchived: Boolean,
     isBlocked: Boolean,
@@ -100,13 +103,12 @@ fun ThreadScreen(
     onDeleteMessages: (Set<Long>) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
-    // Pinch with two fingers over the messages to change text size.
-    var textScale by rememberSaveable { mutableFloatStateOf(1f) }
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val currentScale by rememberUpdatedState(textScale)
     // Back leaves selection mode first, instead of closing the app.
     BackHandler(enabled = selection.isNotEmpty()) { selection = emptySet() }
 
@@ -219,7 +221,7 @@ fun ThreadScreen(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val zoom = event.calculateZoom()
                             if (zoom != 1f) {
-                                textScale = (textScale * zoom).coerceIn(0.8f, 2.2f)
+                                onTextScaleChange((currentScale * zoom).coerceIn(0.8f, 2.2f))
                                 event.changes.forEach { it.consume() }
                             }
                         } while (event.changes.any { it.pressed })

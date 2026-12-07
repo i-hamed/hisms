@@ -7,7 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.widget.Toast
@@ -54,7 +58,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,9 +83,13 @@ import com.hisms.app.data.ContactEntry
 import com.hisms.app.data.ContactsResolver
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.SmsRepository
+import com.hisms.app.data.TrashStore
+import com.hisms.app.ui.BlockedScreen
+import com.hisms.app.ui.TrashScreen
 import com.hisms.app.data.backupKey
 import com.hisms.app.data.contactLookupUri
 import com.hisms.app.data.contactName
+import com.hisms.app.data.hasWhatsAppProfile
 import com.hisms.app.data.phoneKey
 import com.hisms.app.sms.DefaultSmsHelper
 import com.hisms.app.sms.Notifications
@@ -122,6 +132,8 @@ private sealed interface Route {
     data object Archived : Route
     data object Contacts : Route
     data object Settings : Route
+    data object Blocked : Route
+    data object Trash : Route
     data class Thread(val id: Long) : Route
     data class Compose(val address: String) : Route
     data class Profile(val address: String, val threadId: Long?) : Route
@@ -237,6 +249,35 @@ private fun AppContent(
     var selectedConvs by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDeleteIds by remember { mutableStateOf<Set<Long>?>(null) }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
+    var threadZoom by rememberSaveable { mutableFloatStateOf(1f) }
+    val trash = remember { TrashStore(context) }
+    var trashItems by remember { mutableStateOf(trash.load()) }
+    val restoreFromTrash: (Set<Long>) -> Unit = { ids ->
+        val items = trashItems.filter { it.id in ids }
+        trash.remove(ids)
+        trashItems = trash.load()
+        scope.launch {
+            withContext(Dispatchers.IO) { repo.restoreMessages(items) }
+            refreshTick++
+        }
+    }
+    LaunchedEffect(Unit) {
+        trash.purgeOld()
+        trashItems = trash.load()
+    }
+    // New messages appear in the list straight away, without leaving and re-entering the app.
+    DisposableEffect(permissionsGranted) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                refreshTick++
+            }
+        }
+        if (permissionsGranted) {
+            context.contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        }
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    val inboxListState = rememberLazyListState()
 
     LaunchedEffect(route) {
         selectedConvs = emptySet()
@@ -366,6 +407,7 @@ private fun AppContent(
                                 conversations = conversations,
                                 contacts = contacts,
                                 photos = contactPhotos,
+                                listState = inboxListState,
                                 archivedIds = archivedIds,
                                 pinnedIds = pinnedIds,
                                 selected = selectedConvs,
@@ -381,6 +423,9 @@ private fun AppContent(
                                 onOpenArchive = {
                                     route = if (current == Route.Archived) Route.Inbox else Route.Archived
                                 },
+                                onOpenBlocked = { route = Route.Blocked },
+                                onOpenTrash = { route = Route.Trash },
+                                onOpenSettings = { route = Route.Settings },
                                 onCopyCode = { code -> copyToClipboard(context, code) },
                                 onShareCode = { code -> shareText(context, code) }
                             )
@@ -395,7 +440,32 @@ private fun AppContent(
                                 }
                             )
 
+                            Route.Blocked -> BlockedScreen(
+                                blocked = blockedKeys.sorted(),
+                                onUnblock = { number ->
+                                    settings.setBlocked(number, false)
+                                    blockedKeys = settings.blockedKeys()
+                                },
+                                onBack = { route = Route.Inbox }
+                            )
+
+                            Route.Trash -> TrashScreen(
+                                items = trashItems,
+                                contacts = contacts,
+                                onRestore = restoreFromTrash,
+                                onDeleteForever = { ids ->
+                                    trash.remove(ids)
+                                    trashItems = trash.load()
+                                },
+                                onEmpty = {
+                                    trash.clear()
+                                    trashItems = trash.load()
+                                },
+                                onBack = { route = Route.Inbox }
+                            )
+
                             Route.Settings -> SettingsScreen(
+                                isDefault = isDefaultApp,
                                 settings = settings,
                                 onThemeChange = onThemeChange,
                                 fontScale = settings.fontScale,
@@ -419,7 +489,7 @@ private fun AppContent(
                                     name = name,
                                     number = current.address,
                                     hasContact = contactLookupUri(context, current.address) != null,
-                                    showWhatsApp = isInstalled(context, "com.whatsapp"),
+                                    showWhatsApp = isInstalled(context, "com.whatsapp") && hasWhatsAppProfile(context, current.address),
                                     onWhatsApp = { openWhatsApp(context, current.address) },
                                     isBlocked = blockedNow,
                                     onBack = {
@@ -468,6 +538,8 @@ private fun AppContent(
                                     title = address?.let { contactName(contacts, it) } ?: "گفتگو",
                                     messages = thread,
                                     pinnedMessageIds = pinnedMsgIds,
+                                    textScale = threadZoom,
+                                    onTextScaleChange = { threadZoom = it },
                                     canManage = threadId != null,
                                     isArchived = threadId != null && threadId in archivedIds,
                                     isBlocked = isBlocked,
@@ -506,6 +578,8 @@ private fun AppContent(
                                         pinnedMsgIds = settings.pinnedMessages()
                                     },
                                     onDeleteMessages = { ids ->
+                                        trash.add(messages.filter { it.id in ids })
+                                        trashItems = trash.load()
                                         scope.launch {
                                             withContext(Dispatchers.IO) { repo.deleteMessages(ids) }
                                             refreshTick++
@@ -595,6 +669,8 @@ private fun AppContent(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteIds = null
+                    trash.add(messages.filter { it.threadId in ids })
+                    trashItems = trash.load()
                     scope.launch {
                         withContext(Dispatchers.IO) { ids.forEach { repo.deleteThread(it) } }
                         ids.forEach {
@@ -633,7 +709,6 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
         ) {
             PillTab(selected == 0, Icons.Filled.Email, "پیام‌ها") { onSelect(Route.Inbox) }
             PillTab(selected == 1, Icons.Filled.Contacts, "مخاطبین") { onSelect(Route.Contacts) }
-            PillTab(selected == 2, Icons.Filled.Settings, "تنظیمات") { onSelect(Route.Settings) }
         }
     }
 }

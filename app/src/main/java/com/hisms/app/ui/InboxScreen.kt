@@ -3,6 +3,7 @@ package com.hisms.app.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,11 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
@@ -88,6 +93,7 @@ fun InboxScreen(
     conversations: List<Conversation>,
     contacts: Map<String, String>,
     photos: Map<String, String> = emptyMap(),
+    listState: LazyListState = rememberLazyListState(),
     archivedIds: Set<Long>,
     pinnedIds: Set<Long>,
     selected: Set<Long>,
@@ -95,6 +101,9 @@ fun InboxScreen(
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
     onOpenArchive: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenSettings: () -> Unit,
     onCopyCode: (String) -> Unit,
     onShareCode: (String) -> Unit
 ) {
@@ -194,8 +203,17 @@ fun InboxScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
             )
             Spacer(Modifier.width(4.dp))
-            IconButton(onClick = onOpenArchive) {
-                Icon(Icons.Filled.Archive, contentDescription = "بایگانی")
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("بایگانی") }, onClick = { menuOpen = false; onOpenArchive() })
+                    DropdownMenuItem(text = { Text("مسدودها") }, onClick = { menuOpen = false; onOpenBlocked() })
+                    DropdownMenuItem(text = { Text("سطل زباله") }, onClick = { menuOpen = false; onOpenTrash() })
+                    DropdownMenuItem(text = { Text("تنظیمات") }, onClick = { menuOpen = false; onOpenSettings() })
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -287,7 +305,7 @@ fun InboxScreen(
             } else if (visible.isEmpty()) {
                 EmptyState("پیامی برای نمایش نیست")
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp)) {
                     items(visible, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
                         ConversationRow(

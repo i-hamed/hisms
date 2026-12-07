@@ -96,6 +96,23 @@ class SmsRepository(private val context: Context) {
         }
     }
 
+    fun restoreMessages(items: List<TrashStore.Item>) {
+        items.forEach { item ->
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, item.address)
+                put(Telephony.Sms.BODY, item.body)
+                put(Telephony.Sms.DATE, item.timestamp)
+                put(Telephony.Sms.READ, 1)
+                put(
+                    Telephony.Sms.TYPE,
+                    if (item.isIncoming) Telephony.Sms.MESSAGE_TYPE_INBOX else Telephony.Sms.MESSAGE_TYPE_SENT
+                )
+            }
+            val uri = if (item.isIncoming) Telephony.Sms.Inbox.CONTENT_URI else Telephony.Sms.Sent.CONTENT_URI
+            context.contentResolver.insert(uri, values)
+        }
+    }
+
     fun deleteThread(threadId: Long) {
         context.contentResolver.delete(
             Telephony.Sms.CONTENT_URI,

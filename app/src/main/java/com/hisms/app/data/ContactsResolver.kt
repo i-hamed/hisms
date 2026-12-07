@@ -91,3 +91,30 @@ fun contactLookupUri(context: Context, address: String): Uri? {
         null
     }
 }
+
+/**
+ * True when WhatsApp has synced a profile for this contact on this phone.
+ * WhatsApp stores that as a row in the contacts data, so this works offline.
+ */
+fun hasWhatsAppProfile(context: Context, address: String): Boolean {
+    return try {
+        val lookup = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
+        val contactId = context.contentResolver.query(
+            lookup,
+            arrayOf(ContactsContract.PhoneLookup._ID),
+            null,
+            null,
+            null
+        )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null } ?: return false
+
+        context.contentResolver.query(
+            ContactsContract.Data.CONTENT_URI,
+            arrayOf(ContactsContract.Data._ID),
+            "${ContactsContract.Data.CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?",
+            arrayOf(contactId.toString(), "vnd.android.cursor.item/vnd.com.whatsapp.profile"),
+            null
+        )?.use { it.moveToFirst() } == true
+    } catch (e: SecurityException) {
+        false
+    }
+}

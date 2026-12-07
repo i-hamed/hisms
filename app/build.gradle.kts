@@ -32,6 +32,14 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
         }
+        release {
+            // Removes unused code and resources: this is what makes the APK small.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Same key as the debug build, so each new APK installs over the previous one.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {

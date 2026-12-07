@@ -1,23 +1,43 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,8 +48,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.hisms.app.R
 import com.hisms.app.data.AppSettings
 
 @Composable
@@ -42,6 +67,7 @@ fun SettingsScreen(
     onRestore: () -> Unit,
     blocked: List<String>,
     onUnblock: (String) -> Unit,
+    isDefault: Boolean,
     onBack: () -> Unit
 ) {
     var theme by remember { mutableStateOf(settings.themeMode) }
@@ -50,12 +76,13 @@ fun SettingsScreen(
     var copyButton by remember { mutableStateOf(settings.copyCodeButton) }
     var lockText by remember { mutableStateOf(settings.lockScreenText) }
     var delivery by remember { mutableStateOf(settings.deliveryReports) }
+    var size by remember { mutableStateOf(fontScale) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 120.dp)
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 120.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -63,121 +90,307 @@ fun SettingsScreen(
             }
             Text(
                 "تنظیمات",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold
             )
         }
 
-        SectionTitle("ظاهر")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("system" to "خودکار", "light" to "روشن", "dark" to "تیره").forEach { (key, label) ->
-                FilterChip(
-                    selected = theme == key,
-                    onClick = {
-                        theme = key
-                        settings.themeMode = key
-                        onThemeChange(key)
+        Spacer(Modifier.height(8.dp))
+        DefaultAppHeader(isDefault)
+
+        SectionLabel("ظاهر")
+        SettingsCard {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("حالت نمایش", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    ThemeTile("روشن", "light", theme) {
+                        theme = "light"
+                        settings.themeMode = "light"
+                        onThemeChange("light")
+                    }
+                    ThemeTile("تیره", "dark", theme) {
+                        theme = "dark"
+                        settings.themeMode = "dark"
+                        onThemeChange("dark")
+                    }
+                    ThemeTile("خودکار", "system", theme) {
+                        theme = "system"
+                        settings.themeMode = "system"
+                        onThemeChange("system")
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    "اندازه‌ی متن: ${(size * 100).toInt()}٪",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = size,
+                    onValueChange = {
+                        size = it
+                        onFontScaleChange(it)
                     },
-                    label = { Text(label) }
+                    onValueChangeFinished = { settings.fontScale = size },
+                    valueRange = 0.8f..1.5f,
+                    steps = 6
                 )
             }
         }
 
-        SectionTitle("اندازه‌ی متن")
-        var size by remember { mutableStateOf(fontScale) }
-        Text(
-            "${(size * 100).toInt()}٪",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Slider(
-            value = size,
-            onValueChange = {
-                size = it
-                onFontScaleChange(it)
-            },
-            onValueChangeFinished = { settings.fontScale = size },
-            valueRange = 0.8f..1.5f,
-            steps = 6
-        )
-
-        SectionTitle("اعلان‌ها")
-        SettingSwitch("اعلان پیام جدید", notify) {
-            notify = it
-            settings.notificationsEnabled = it
-        }
-        SettingSwitch("نمایش متن پیام در اعلان", showText) {
-            showText = it
-            settings.showMessageText = it
-        }
-        SettingSwitch("دکمه‌ی کپی کد در اعلان کدها", copyButton) {
-            copyButton = it
-            settings.copyCodeButton = it
-        }
-        SettingSwitch("نمایش متن پیام روی صفحه‌ی قفل", lockText) {
-            lockText = it
-            settings.lockScreenText = it
+        SectionLabel("اعلان‌ها")
+        SettingsCard {
+            SwitchRow(Icons.Filled.Notifications, "اعلان پیام جدید", notify) {
+                notify = it
+                settings.notificationsEnabled = it
+            }
+            RowDivider()
+            SwitchRow(Icons.Filled.Done, "نمایش متن پیام در اعلان", showText) {
+                showText = it
+                settings.showMessageText = it
+            }
+            RowDivider()
+            SwitchRow(Icons.Filled.ContentCopy, "دکمه‌ی کپی کد در اعلان کدها", copyButton) {
+                copyButton = it
+                settings.copyCodeButton = it
+            }
+            RowDivider()
+            SwitchRow(Icons.Filled.Lock, "نمایش متن روی صفحه‌ی قفل", lockText) {
+                lockText = it
+                settings.lockScreenText = it
+            }
         }
 
-        SectionTitle("ارسال")
-        SettingSwitch("گزارش تحویل پیام (✓✓)", delivery) {
-            delivery = it
-            settings.deliveryReports = it
+        SectionLabel("ارسال")
+        SettingsCard {
+            SwitchRow(Icons.Filled.Done, "گزارش تحویل پیام (✓✓)", delivery) {
+                delivery = it
+                settings.deliveryReports = it
+            }
         }
 
-        SectionTitle("مسدودها")
-        if (blocked.isEmpty()) {
-            Text(
-                "شماره‌ای مسدود نشده است",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            blocked.forEach { number ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(number, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { onUnblock(number) }) {
-                        Text("رفع مسدودی")
+        SectionLabel("مسدودها")
+        SettingsCard {
+            if (blocked.isEmpty()) {
+                Text(
+                    "شماره‌ای مسدود نشده است",
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                blocked.forEachIndexed { index, number ->
+                    if (index > 0) RowDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconCircle(Icons.Filled.Block)
+                        Spacer(Modifier.width(12.dp))
+                        Text(number, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onUnblock(number) }) {
+                            Text("رفع")
+                        }
                     }
                 }
             }
         }
 
-        SectionTitle("پشتیبان‌گیری")
-        OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) {
-            Text("ذخیره‌ی همه‌ی پیام‌ها در یک فایل")
+        SectionLabel("پشتیبان‌گیری")
+        SettingsCard {
+            ActionRow(Icons.Filled.Save, "ذخیره‌ی همه‌ی پیام‌ها", "در یک فایل JSON", onBackup)
+            RowDivider()
+            ActionRow(Icons.Filled.Restore, "بازیابی از فایل", "پیام‌های تکراری اضافه نمی‌شوند", onRestore)
         }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) {
-            Text("بازیابی پیام‌ها از فایل پشتیبان")
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Hisms نسخه‌ی ۰.۱",
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        modifier = Modifier.padding(start = 8.dp, top = 22.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp
+    ) {
+        Column {
+            content()
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Spacer(Modifier.height(20.dp))
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(bottom = 8.dp)
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 64.dp),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     )
 }
 
 @Composable
-private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun IconCircle(icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        IconCircle(icon)
+        Spacer(Modifier.width(12.dp))
         Text(label, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun ActionRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconCircle(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** A mini preview of the theme, selectable. */
+@Composable
+private fun ThemeTile(label: String, key: String, selected: Boolean, onClick: () -> Unit) {
+    val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .width(92.dp)
+                .height(64.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else outline,
+                    shape = RoundedCornerShape(16.dp)
+                )
+                .clickable(onClick = onClick)
+        ) {
+            when (key) {
+                "system" -> Row(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color.White))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF1C1F26)))
+                }
+                "dark" -> Box(modifier = Modifier.fillMaxSize().background(Color(0xFF1C1F26)))
+                else -> Box(modifier = Modifier.fillMaxSize().background(Color.White))
+            }
+            Column(modifier = Modifier.padding(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0xFF9AA3B5))
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .width(28.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0xFF9AA3B5))
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun DefaultAppHeader(isDefault: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(BrandGradient)
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(R.mipmap.ic_launcher),
+            contentDescription = null,
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+        )
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text("Hisms", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (isDefault) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (isDefault) "پیامک پیش‌فرض گوشی است" else "هنوز پیامک پیش‌فرض نیست",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White
+                )
+            }
+        }
     }
 }
