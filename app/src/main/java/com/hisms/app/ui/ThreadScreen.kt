@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Brush
 import com.hisms.app.data.AppSettings
 import androidx.compose.material3.AssistChip
@@ -172,7 +173,10 @@ fun ThreadScreen(
     LaunchedEffect(scrollToId) {
         val id = scrollToId ?: return@LaunchedEffect
         val index = rows.indexOfFirst { it is SmsMessage && it.id == id }
-        if (index >= 0) listState.animateScrollToItem(index)
+        if (index >= 0) {
+            listState.animateScrollToItem(index)
+            flashId = id
+        }
         onScrolled()
     }
     val pinned = remember(messages, pinnedMessageIds) {
@@ -192,15 +196,8 @@ fun ThreadScreen(
     var starred by remember { mutableStateOf(appSettings.starredMessageIds()) }
     var inputFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            insertLocation(context) { link -> draft = if (draft.isBlank()) link else "$draft\n$link" }
-        } else {
-            Toast.makeText(context, "برای فرستادن موقعیت باید دسترسی موقعیت را بدهی", Toast.LENGTH_SHORT).show()
-        }
-    }
 
-    Column(modifier = Modifier.fillMaxSize().background(wallpaperBrush(appSettings.wallpaper()))) {
+    Column(modifier = Modifier.fillMaxSize().background(wallpaperBrush(appSettings.wallpaper(), MaterialTheme.colorScheme.background.luminance() < 0.5f))) {
         if (!selecting) {
             Row(
                 modifier = Modifier
@@ -294,6 +291,7 @@ fun ThreadScreen(
 
         LazyColumn(
             state = listState,
+            flingBehavior = tunedFling(appSettings.scrollSpeed(), appSettings.scrollFriction()),
             modifier = Modifier
                 .weight(1f)
                 .pointerInput(Unit) {
@@ -377,7 +375,7 @@ fun ThreadScreen(
                     if (isPinnedMsg && !msg.isIncoming) pinMark()
                     Box(modifier = Modifier.weight(1f)) {
                         Column {
-                            MessageBubble(msg, textScale)
+                            MessageBubble(msg, textScale, starred = msg.id in starred)
                             if (otpCode != null) {
                                 CodeChip(code = otpCode, onCopy = {
                                     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -408,7 +406,10 @@ fun ThreadScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { showPlus = !showPlus }) {
@@ -664,39 +665,17 @@ private fun EmojiPanel(recent: List<String>, onPick: (String) -> Unit) {
     }
 }
 
-/**
- * Reads the last known position and gives a link (OpenStreetMap) to it.
- * The link is only put into the message box; the user still decides to send it.
- */
-@SuppressLint("MissingPermission")
-private fun insertLocation(context: Context, onLink: (String) -> Unit) {
-    val manager = context.getSystemService(LocationManager::class.java)
-    val location: Location? = try {
-        manager?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            ?: manager?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-    } catch (e: SecurityException) {
-        null
-    }
-    if (location == null) {
-        Toast.makeText(context, "موقعیت پیدا نشد. GPS را روشن کن و دوباره امتحان کن", Toast.LENGTH_LONG).show()
-        return
-    }
-    val lat = location.latitude
-    val lng = location.longitude
-    onLink(
-        String.format(
-            Locale.US,
-            "موقعیت من: https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=17/%.6f/%.6f",
-            lat, lng, lat, lng
-        )
-    )
-}
-
-private fun wallpaperBrush(key: Int): Brush = when (key) {
+private fun wallpaperBrush(key: Int, dark: Boolean): Brush = if (dark) when (key) {
     1 -> Brush.verticalGradient(listOf(Color(0xFF1E3A8A), Color(0xFF6D28D9)))
     2 -> Brush.verticalGradient(listOf(Color(0xFF064E3B), Color(0xFF1E3A8A)))
     3 -> Brush.verticalGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B)))
     4 -> Brush.verticalGradient(listOf(Color(0xFF3F3A34), Color(0xFF57534E)))
+    else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+} else when (key) {
+    1 -> Brush.verticalGradient(listOf(Color(0xFFDBEAFE), Color(0xFFEDE9FE)))
+    2 -> Brush.verticalGradient(listOf(Color(0xFFD1FAE5), Color(0xFFDBEAFE)))
+    3 -> Brush.verticalGradient(listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0)))
+    4 -> Brush.verticalGradient(listOf(Color(0xFFFEF3C7), Color(0xFFFDE68A)))
     else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 }
 

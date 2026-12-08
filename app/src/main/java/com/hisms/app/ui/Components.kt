@@ -332,7 +332,7 @@ fun OtpCard(
 }
 
 @Composable
-fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
+fun MessageBubble(message: SmsMessage, scale: Float = 1f, starred: Boolean = false) {
     val context = LocalContext.current
     val outgoing = !message.isIncoming
     val textColor = if (outgoing) Color.White else MaterialTheme.colorScheme.onSurface
@@ -378,7 +378,7 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                 )
             }
             Text(
-                formatTime(message.timestamp),
+                (if (starred) "★ " else "") + formatTime(message.timestamp),
                 style = MaterialTheme.typography.labelSmall,
                 color = textColor.copy(alpha = 0.7f),
                 modifier = Modifier.align(Alignment.End)

@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.animation.AnimatedContent
 import kotlin.math.abs
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.animateDecay
@@ -215,7 +216,7 @@ fun InboxScreen(
 
     // Collapsed once the list has scrolled a bit: the title hides and the search field becomes an icon.
     val collapsed by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 80 }
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40 }
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -292,8 +293,13 @@ fun InboxScreen(
             }
             Spacer(Modifier.width(4.dp))
             Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
+                IconButton(onClick = { menuOpen = !menuOpen }) {
+                    AnimatedContent(targetState = menuOpen, label = "menuIcon") { open ->
+                        Icon(
+                            if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.MoreVert,
+                            contentDescription = "بیشتر"
+                        )
+                    }
                 }
             }
         }
@@ -356,7 +362,6 @@ fun InboxScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     MenuAction("بایگانی", Icons.Filled.Archive) { menuOpen = false; onOpenArchive() }
-                    MenuAction("مسدودها", Icons.Filled.Block) { menuOpen = false; onOpenBlocked() }
                     MenuAction("سطل زباله", Icons.Filled.Delete) { menuOpen = false; onOpenTrash() }
                     MenuAction("تنظیمات", Icons.Filled.Settings) { menuOpen = false; onOpenSettings() }
                 }
@@ -365,7 +370,7 @@ fun InboxScreen(
                 var editingChips by remember { mutableStateOf(false) }
                 val visibleFilters = chipOrderState
                     .map { InboxFilter.valueOf(it) }
-                    .filter { it == InboxFilter.ALL || chipOn(it.name) }
+                    .filter { it != InboxFilter.ARCHIVED && (it == InboxFilter.ALL || chipOn(it.name)) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LazyRow(
                         modifier = Modifier.weight(1f),

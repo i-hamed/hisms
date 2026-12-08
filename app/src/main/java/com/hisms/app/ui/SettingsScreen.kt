@@ -1,5 +1,12 @@
 package com.hisms.app.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.material.icons.filled.DragHandle
 import android.net.Uri
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
@@ -123,12 +130,6 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp)
                 )
-                Text(
-                    "نسخه ${appVersionName()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)
-                )
                 DefaultAppHeader(isDefault)
                 Spacer(Modifier.height(16.dp))
                 SettingsCard {
@@ -212,7 +213,6 @@ fun SettingsScreen(
                         listOf(
                             "default" to "پیش‌فرض",
                             "condensed" to "فشرده",
-                            "light" to "نازک",
                             "medium" to "متوسط",
                             "vazirmatn" to "وزیرمتن"
                         ).forEach { (key, label) ->
@@ -242,48 +242,83 @@ fun SettingsScreen(
                 var chipEnabled by remember {
                     mutableStateOf(InboxFilter.entries.associate { it.name to settings.chipEnabled(it.name) })
                 }
+                val rowPx = with(LocalDensity.current) { 60.dp.toPx() }
+                var dragName by remember { mutableStateOf<String?>(null) }
+                var dragY by remember { mutableStateOf(0f) }
                 SettingsCard {
-                    chipOrderState.filter { it != InboxFilter.ALL.name }.forEach { name ->
-                        val label = InboxFilter.valueOf(name).label
-                        val index = chipOrderState.indexOf(name)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            IconButton(
-                                enabled = index > 0,
-                                onClick = {
-                                    val list = chipOrderState.toMutableList()
-                                    java.util.Collections.swap(list, index, index - 1)
-                                    chipOrderState = list
-                                    settings.setChipOrder(list)
-                                }
+                    chipOrderState
+                        .filter { it != InboxFilter.ALL.name && it != InboxFilter.ARCHIVED.name }
+                        .forEach { name ->
+                            val label = InboxFilter.valueOf(name).label
+                            val enabled = chipEnabled[name] ?: true
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(0, if (dragName == name) dragY.roundToInt() else 0) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "بالا")
+                                Icon(
+                                    Icons.Filled.DragHandle,
+                                    contentDescription = "جابه‌جایی",
+                                    modifier = Modifier.pointerInput(name) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                dragName = name
+                                                dragY = 0f
+                                            },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragY += amount.y
+                                                val current = chipOrderState.indexOf(name)
+                                                if (dragY > rowPx && current < chipOrderState.lastIndex) {
+                                                    val list = chipOrderState.toMutableList()
+                                                    java.util.Collections.swap(list, current, current + 1)
+                                                    chipOrderState = list
+                                                    settings.setChipOrder(list)
+                                                    dragY -= rowPx
+                                                } else if (dragY < -rowPx && current > 0) {
+                                                    val list = chipOrderState.toMutableList()
+                                                    java.util.Collections.swap(list, current, current - 1)
+                                                    chipOrderState = list
+                                                    settings.setChipOrder(list)
+                                                    dragY += rowPx
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                dragName = null
+                                                dragY = 0f
+                                            },
+                                            onDragCancel = {
+                                                dragName = null
+                                                dragY = 0f
+                                            }
+                                        )
+                                    }
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    if (enabled) "فعال" else "غیرفعال",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (enabled) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .border(
+                                            1.dp,
+                                            if (enabled) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outline,
+                                            RoundedCornerShape(50)
+                                        )
+                                        .clickable {
+                                            val newValue = !enabled
+                                            chipEnabled = chipEnabled + (name to newValue)
+                                            settings.setChipEnabled(name, newValue)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
                             }
-                            IconButton(
-                                enabled = index < chipOrderState.lastIndex,
-                                onClick = {
-                                    val list = chipOrderState.toMutableList()
-                                    java.util.Collections.swap(list, index, index + 1)
-                                    chipOrderState = list
-                                    settings.setChipOrder(list)
-                                }
-                            ) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "پایین")
-                            }
-                            Switch(
-                                checked = chipEnabled[name] ?: true,
-                                onCheckedChange = {
-                                    chipEnabled = chipEnabled + (name to it)
-                                    settings.setChipEnabled(name, it)
-                                }
-                            )
                         }
-                    }
                 }
 
                 SectionLabel("حس اسکرول (آزمایشی)")
@@ -348,9 +383,18 @@ fun SettingsScreen(
                     }
                 }
 
-                SectionLabel("پشتیبانی")
+                SectionLabel("درباره")
                 val context = LocalContext.current
                 SettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("نسخه", modifier = Modifier.weight(1f))
+                        Text(appVersionName(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
