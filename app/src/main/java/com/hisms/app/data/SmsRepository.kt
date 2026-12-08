@@ -138,22 +138,14 @@ class SmsRepository(private val context: Context) {
                 put(Telephony.Sms.DATE, now)
                 put(Telephony.Sms.READ, 1)
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-                if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
             }
             // Store first so the message appears in the thread immediately.
             val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
                 ?: return "could not save the message"
             val id = ContentUris.parseId(uri)
 
-            // Choosing a SIM needs READ_PHONE_STATE. Without it, the default SIM is used.
-            val canPickSim = subId >= 0 && ContextCompat.checkSelfPermission(
-                context, android.Manifest.permission.READ_PHONE_STATE
-            ) == PackageManager.PERMISSION_GRANTED
-            val manager = if (canPickSim) {
-                SmsManager.getSmsManagerForSubscriptionId(subId)
-            } else {
-                smsManager()
-            }
+            // Always use the default SIM (simple and reliable).
+            val manager = smsManager()
             val parts = manager.divideMessage(body)
             val wantReport = AppSettings(context).deliveryReports
 
@@ -169,9 +161,10 @@ class SmsRepository(private val context: Context) {
             if (wantReport) {
                 val deliverIntent = Intent(context, DeliveryReceiver::class.java)
                     .putExtra(SmsSentReceiver.EXTRA_ID, id)
+                // MUTABLE is required: the system adds the "pdu" extra to this intent.
                 deliverPending = PendingIntent.getBroadcast(
                     context, id.toInt() + 1, deliverIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
             }
 
