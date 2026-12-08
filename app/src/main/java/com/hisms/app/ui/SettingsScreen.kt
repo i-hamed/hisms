@@ -381,34 +381,6 @@ fun SettingsScreen(
                     }
                 }
 
-                SectionLabel("درباره")
-                val context = LocalContext.current
-                SettingsCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("نسخه", modifier = Modifier.weight(1f))
-                        Text(appVersionName(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/i-hamed/hisms/issues"))
-                                )
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("گزارش مشکل و پیشنهاد", modifier = Modifier.weight(1f))
-                        Icon(Icons.Filled.Info, contentDescription = null)
-                    }
-                }
-
                 SectionLabel("اندازه‌ی متن: ${(fontScale * 100).toInt()}٪")
                 SettingsCard {
                     var size by remember { mutableStateOf(fontScale) }
@@ -515,7 +487,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     Text("Hisms", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text(
-                        "نسخه‌ی ۰.۱",
+                        "نسخه ${appVersionName()}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -526,6 +498,22 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp)
                     )
+                    Spacer(Modifier.height(24.dp))
+                    val context = LocalContext.current
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/i-hamed/hisms/issues"))
+                                )
+                            }
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("گزارش مشکل و پیشنهاد", modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.Info, contentDescription = null)
+                    }
                 }
             }
         }

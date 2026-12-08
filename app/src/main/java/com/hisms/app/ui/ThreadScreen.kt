@@ -1,5 +1,9 @@
 package com.hisms.app.ui
 
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Brush
 import com.hisms.app.data.AppSettings
@@ -454,6 +458,14 @@ fun ThreadScreen(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        disabledBorderColor = Color.Transparent,
+                        errorBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester)
@@ -672,10 +684,10 @@ private fun wallpaperBrush(key: Int, dark: Boolean): Brush = if (dark) when (key
     4 -> Brush.verticalGradient(listOf(Color(0xFF3F3A34), Color(0xFF57534E)))
     else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 } else when (key) {
-    1 -> Brush.verticalGradient(listOf(Color(0xFFDBEAFE), Color(0xFFEDE9FE)))
-    2 -> Brush.verticalGradient(listOf(Color(0xFFD1FAE5), Color(0xFFDBEAFE)))
-    3 -> Brush.verticalGradient(listOf(Color(0xFFF1F5F9), Color(0xFFE2E8F0)))
-    4 -> Brush.verticalGradient(listOf(Color(0xFFFEF3C7), Color(0xFFFDE68A)))
+    1 -> Brush.verticalGradient(listOf(Color(0xFFF0F6FF), Color(0xFFF5F3FF)))
+    2 -> Brush.verticalGradient(listOf(Color(0xFFF0FDF8), Color(0xFFF0F7FF)))
+    3 -> Brush.verticalGradient(listOf(Color(0xFFF8FAFC), Color(0xFFEEF2F7)))
+    4 -> Brush.verticalGradient(listOf(Color(0xFFFFFBF2), Color(0xFFFFF4E0)))
     else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
 }
 
@@ -693,6 +705,7 @@ private fun MessageInfoDialog(
         msg.status == 0 -> "تحویل داده شد"
         else -> "ارسال شد"
     }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("جزئیات پیام") },
@@ -712,6 +725,7 @@ private fun MessageInfoDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
     )
+    }
 }
 
 @Composable
