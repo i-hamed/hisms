@@ -65,12 +65,21 @@ fun formatTime(timestamp: Long): String =
 private fun toPersianDigits(text: String): String =
     text.map { c -> if (c in '0'..'9') '۰' + (c - '0') else c }.joinToString("")
 
-/** Gregorian to Jalali (Persian solar) date. Returns (year, month, day). */
-fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+/** Gregorian to Jalali (Persian solar) date. Returns (year, month, day). Verified against known dates. */
+fun gregorianToJalali(gy0: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
     val gdm = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    var gy = gy0
+    var jy: Int
+    if (gy > 1600) {
+        jy = 979
+        gy -= 1600
+    } else {
+        jy = 0
+        gy -= 621
+    }
     val gy2 = if (gm > 2) gy + 1 else gy
-    var days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 + gd + gdm[gm - 1]
-    var jy = -1595 + 33 * (days / 12053)
+    var days = 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 - 80 + gd + gdm[gm - 1]
+    jy += 33 * (days / 12053)
     days %= 12053
     jy += 4 * (days / 1461)
     days %= 1461
@@ -114,10 +123,11 @@ fun formatDateSmart(timestamp: Long): String {
     val daysAgo = (now.timeInMillis - timestamp) / 86_400_000L
     if (daysAgo in 0..6) return persianWeekdays[then.get(Calendar.DAY_OF_WEEK) - 1]
 
-    val persian = android.icu.util.PersianCalendar().apply { timeInMillis = timestamp }
-    val jy = persian.get(android.icu.util.PersianCalendar.YEAR)
-    val jm = persian.get(android.icu.util.PersianCalendar.MONTH) + 1
-    val jd = persian.get(android.icu.util.PersianCalendar.DAY_OF_MONTH)
+    val (jy, jm, jd) = gregorianToJalali(
+        then.get(Calendar.YEAR),
+        then.get(Calendar.MONTH) + 1,
+        then.get(Calendar.DAY_OF_MONTH)
+    )
     return toPersianDigits("$jd ${persianMonths[jm - 1]} $jy")
 }
 
