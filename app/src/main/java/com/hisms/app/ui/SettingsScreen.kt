@@ -1,9 +1,7 @@
 package com.hisms.app.ui
 
-import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.material.icons.filled.DragHandle
@@ -254,7 +252,7 @@ fun SettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .offset { IntOffset(0, if (dragName == name) dragY.roundToInt() else 0) }
+                                    .graphicsLayer { translationY = if (dragName == name) dragY else 0f }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
