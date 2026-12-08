@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,10 @@ fun systemFontFamily(key: String): FontFamily = when (key) {
     "condensed" -> FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
     "light" -> FontFamily(Typeface.create("sans-serif-light", Typeface.NORMAL))
     "medium" -> FontFamily(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+    "vazirmatn" -> FontFamily(
+        Font(com.hisms.app.R.font.vazirmatn_regular, FontWeight.Normal),
+        Font(com.hisms.app.R.font.vazirmatn_bold, FontWeight.Bold)
+    )
     else -> FontFamily.Default
 }
 
@@ -101,18 +107,19 @@ fun HismsTheme(
     content: @Composable () -> Unit
 ) {
     val dark = when (mode) {
-        "dark" -> true
+        "dark", "amoled" -> true
         "light" -> false
         else -> isSystemInDarkTheme()
     }
+    val amoled = mode == "amoled"
     val pair = accentPair(accentKey)
     val scheme = if (dark) {
         darkColorScheme(
             primary = pair.second,
             onPrimary = Color(0xFF002B6B),
-            background = Color(0xFF0E1420),
-            surface = Color(0xFF151C2B),
-            surfaceVariant = Color(0xFF1F2A3D),
+            background = if (amoled) Color.Black else Color(0xFF0E1420),
+            surface = if (amoled) Color(0xFF0B0B0B) else Color(0xFF151C2B),
+            surfaceVariant = if (amoled) Color(0xFF1A1A1A) else Color(0xFF1F2A3D),
             onSurface = Color(0xFFEAF0FA),
             onSurfaceVariant = Color(0xFFA6B1C5),
             onBackground = Color(0xFFEAF0FA)

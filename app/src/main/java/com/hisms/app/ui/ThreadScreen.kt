@@ -1,5 +1,31 @@
 package com.hisms.app.ui
 
+import com.hisms.app.data.AppSettings
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import java.util.Locale
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.widget.Toast
+import android.location.LocationManager
+import android.location.Location
+import android.content.pm.PackageManager
+import android.annotation.SuppressLint
+import android.Manifest
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.telephony.SubscriptionManager
 import android.content.Context
 import androidx.compose.ui.draw.shadow
@@ -94,6 +120,9 @@ fun smsCounter(text: String): String {
 fun ThreadScreen(
     title: String,
     photoUri: String?,
+    scrollToId: Long? = null,
+    onOpenContacts: () -> Unit = {},
+    onScrolled: () -> Unit = {},
     messages: List<SmsMessage>,
     pinnedMessageIds: Set<Long>,
     textScale: Float,
@@ -139,6 +168,12 @@ fun ThreadScreen(
         }
         out
     }
+    LaunchedEffect(scrollToId) {
+        val id = scrollToId ?: return@LaunchedEffect
+        val index = rows.indexOfFirst { it is SmsMessage && it.id == id }
+        if (index >= 0) listState.animateScrollToItem(index)
+        onScrolled()
+    }
     val pinned = remember(messages, pinnedMessageIds) {
         messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
     }
@@ -147,6 +182,20 @@ fun ThreadScreen(
     val sims = remember { activeSims(context) }
     var simSub by rememberSaveable { mutableStateOf(-1) }
     val chosenSim = if (simSub in sims) simSub else (sims.firstOrNull() ?: -1)
+    var showEmoji by remember { mutableStateOf(false) }
+    var showPlus by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val appSettings = remember { AppSettings(context) }
+    var recent by remember { mutableStateOf(appSettings.recentEmojis()) }
+    var inputFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            insertLocation(context) { link -> draft = if (draft.isBlank()) link else "$draft\n$link" }
+        } else {
+            Toast.makeText(context, "برای فرستادن موقعیت باید دسترسی موقعیت را بدهی", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!selecting) {
@@ -339,15 +388,42 @@ fun ThreadScreen(
         }
 
         if (!selecting) {
+            if (showPlus) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    AssistChip(
+                        onClick = {
+                            showPlus = false
+                            onOpenContacts()
+                        },
+                        label = { Text("مخاطبین") },
+                        leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) }
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .shadow(6.dp, RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(onClick = { showPlus = !showPlus }) {
+                    Icon(Icons.Filled.Add, contentDescription = "بیشتر")
+                }
+                IconButton(onClick = {
+                    if (showEmoji) {
+                        showEmoji = false
+                        focusRequester.requestFocus()
+                    } else {
+                        focusManager.clearFocus()
+                        showEmoji = true
+                    }
+                }) {
+                    if (showEmoji) {
+                        Icon(Icons.Filled.Keyboard, contentDescription = "کیبورد")
+                    } else {
+                        Text("🙂", fontSize = 22.sp)
+                    }
+                }
                 if (sims.size > 1) {
                     val index = sims.indexOf(chosenSim)
                     Text(
@@ -361,10 +437,24 @@ fun ThreadScreen(
                             .padding(horizontal = 8.dp, vertical = 6.dp)
                     )
                 }
+                if (inputFocused || showEmoji) {
+                    IconButton(onClick = {
+                        focusManager.clearFocus()
+                        showEmoji = false
+                    }) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "بستن کیبورد")
+                    }
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged {
+                            inputFocused = it.isFocused
+                            if (it.isFocused) showEmoji = false
+                        },
                     shape = RoundedCornerShape(24.dp),
                     placeholder = { Text("پیام…") },
                     supportingText = if (draft.isEmpty()) null else counterSlot,
@@ -384,6 +474,9 @@ fun ThreadScreen(
                     )
                 }
             }
+            if (showEmoji) {
+                EmojiPanel(recent = recent, onPick = { e -> draft += e; appSettings.addRecentEmoji(e); recent = appSettings.recentEmojis() })
+            }
         } else {
             Surface(
                 modifier = Modifier
@@ -402,7 +495,12 @@ fun ThreadScreen(
                         onTogglePinMessages(selection)
                         selection = emptySet()
                     }) {
-                        Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
+                        val allPinned = selection.all { it in pinnedMessageIds }
+                        if (allPinned) {
+                            Icon(Icons.Filled.Close, contentDescription = "پین نکردن")
+                        } else {
+                            Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
+                        }
                     }
                     IconButton(onClick = {
                         val text = messages
@@ -490,4 +588,89 @@ private fun activeSims(context: Context): List<Int> = try {
         .orEmpty()
 } catch (e: SecurityException) {
     emptyList()
+}
+
+private val emojiSet = listOf(
+    "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "🙂", "😉", "😊", "😇", "🥰", "😍", "🤩", "😘",
+    "😋", "😛", "😜", "🤪", "😎", "🤓", "🧐", "🤔", "🤫", "🤭", "😐", "😑", "😏", "😒", "🙄", "😬",
+    "😌", "😔", "😴", "😷", "🤒", "🤕", "🤢", "🤧", "🥵", "🥶", "😵", "🤯", "🥳", "😭", "😢", "😥",
+    "😰", "😱", "😤", "😡", "😠", "🤬", "👍", "👎", "👏", "🙏", "🤝", "💪", "👌", "✌️", "🤞", "👀",
+    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "💔", "💯", "🔥", "✨", "🎉", "🎁", "🌹", "🌸", "🌟",
+    "☀️", "🌙", "⭐", "☕", "🍕", "🍔", "🍟", "🍰", "🍎", "🌱", "🐶", "🐱", "🐻", "🦋", "🌈", "⚽",
+    "🎵", "📷", "📍", "✅", "❌", "⚠️", "💬", "📞"
+)
+
+@Composable
+private fun EmojiPanel(recent: List<String>, onPick: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(280.dp)
+            .background(MaterialTheme.colorScheme.surface)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Column {
+            if (recent.isNotEmpty()) {
+                Text("اخیر", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    recent.take(10).forEach { e ->
+                        Text(
+                            e,
+                            fontSize = 26.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onPick(e) }
+                                .padding(vertical = 4.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            emojiSet.chunked(8).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { e ->
+                        Text(
+                            e,
+                            fontSize = 32.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onPick(e) }
+                                .padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Reads the last known position and gives a link (OpenStreetMap) to it.
+ * The link is only put into the message box; the user still decides to send it.
+ */
+@SuppressLint("MissingPermission")
+private fun insertLocation(context: Context, onLink: (String) -> Unit) {
+    val manager = context.getSystemService(LocationManager::class.java)
+    val location: Location? = try {
+        manager?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            ?: manager?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+    } catch (e: SecurityException) {
+        null
+    }
+    if (location == null) {
+        Toast.makeText(context, "موقعیت پیدا نشد. GPS را روشن کن و دوباره امتحان کن", Toast.LENGTH_LONG).show()
+        return
+    }
+    val lat = location.latitude
+    val lng = location.longitude
+    onLink(
+        String.format(
+            Locale.US,
+            "موقعیت من: https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=17/%.6f/%.6f",
+            lat, lng, lat, lng
+        )
+    )
 }

@@ -42,6 +42,30 @@ class AppSettings(context: Context) {
         get() = prefs.getString("accent", "ocean") ?: "ocean"
         set(value) { prefs.edit().putString("accent", value).apply() }
 
+    /** Whether the unread count is shown on conversations. */
+    val showUnreadBadge: Boolean get() = prefs.getBoolean("unread_badge", true)
+
+    fun setShowUnreadBadge(on: Boolean) {
+        prefs.edit().putBoolean("unread_badge", on).apply()
+    }
+
+    /** Recently used emojis, newest first (max 10). */
+    fun recentEmojis(): List<String> =
+        prefs.getString("recent_emojis", "").orEmpty().split("|").filter { it.isNotBlank() }
+
+    fun addRecentEmoji(emoji: String) {
+        val list = (listOf(emoji) + recentEmojis()).distinct().take(10)
+        prefs.edit().putString("recent_emojis", list.joinToString("|")).apply()
+    }
+
+    /** Saved order of the category chips (names). */
+    fun chipOrder(): List<String> =
+        prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }
+
+    fun setChipOrder(order: List<String>) {
+        prefs.edit().putString("chip_order", order.joinToString(",")).apply()
+    }
+
     /** Whether a category chip is shown (ALL is always shown). */
     fun chipEnabled(name: String): Boolean = prefs.getBoolean("chip_$name", true)
 

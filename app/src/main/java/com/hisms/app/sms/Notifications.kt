@@ -17,7 +17,7 @@ import com.hisms.app.data.AppSettings
 
 object Notifications {
 
-    private const val CHANNEL_ID = "incoming_sms"
+    private const val CHANNEL_ID = "incoming_sms_v2"
 
     fun ensureChannel(context: Context) {
         val channel = NotificationChannel(
@@ -50,7 +50,12 @@ object Notifications {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val text = if (settings.showMessageText) body else "پیام جدید"
+        // A code is always shown in the notification so it can be copied from any app.
+        val text = when {
+            code != null -> "کد: $code" + if (settings.showMessageText) "\n$body" else ""
+            settings.showMessageText -> body
+            else -> "پیام جدید"
+        }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
@@ -58,13 +63,15 @@ object Notifications {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setContentIntent(open)
             .setVisibility(
-                if (settings.lockScreenText) NotificationCompat.VISIBILITY_PRIVATE
-                else NotificationCompat.VISIBILITY_SECRET
+                if (settings.lockScreenText) NotificationCompat.VISIBILITY_PUBLIC
+                else NotificationCompat.VISIBILITY_PRIVATE
             )
 
-        if (code != null && settings.copyCodeButton) {
+        if (code != null) {
             val copyIntent = Intent(context, CopyCodeReceiver::class.java)
                 .putExtra(CopyCodeReceiver.EXTRA_CODE, code)
             val copyPending = PendingIntent.getBroadcast(

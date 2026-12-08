@@ -1,5 +1,25 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
@@ -120,8 +140,12 @@ fun InboxScreen(
     selected: Set<Long>,
     initialFilter: InboxFilter = InboxFilter.ALL,
     chipOn: (String) -> Boolean = { true },
+    chipOrder: List<String> = emptyList(),
+    onChipOrderChange: (List<String>) -> Unit = {},
+    badgeOn: Boolean = true,
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
+    onOpenMessage: (Long, Long) -> Unit = { threadId, _ -> onOpenThread(threadId) },
     onOpenArchive: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenTrash: () -> Unit,
@@ -131,6 +155,9 @@ fun InboxScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
+    var chipOrderState by remember {
+        mutableStateOf((chipOrder + InboxFilter.entries.map { it.name }).distinct())
+    }
     val timeFormat = remember { SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()) }
 
     val named = remember(conversations, contacts) {
@@ -174,14 +201,27 @@ fun InboxScreen(
 
     val visibleIds = visible.map { it.threadId }.toSet()
 
+    // Collapsed once the list has scrolled a bit: the title hides and the search field becomes an icon.
+    val collapsed by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 80 }
+    }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(collapsed) {
+        if (collapsed && query.isBlank()) searchOpen = false
+    }
+    val showField = !collapsed || searchOpen || query.isNotBlank()
+
     Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
         if (selected.isEmpty()) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            AnimatedVisibility(visible = !collapsed, exit = fadeOut() + shrinkVertically()) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
         } else {
             Row(
                 modifier = Modifier
@@ -215,48 +255,33 @@ fun InboxScreen(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+            AnimatedVisibility(
+                visible = showField,
                 modifier = Modifier.weight(1f),
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                placeholder = { Text("جستجو در همه‌ی پیام‌ها") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
-            )
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    placeholder = { Text("جستجو در همه‌ی پیام‌ها") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
+                )
+            }
+            // When the field is hidden, this spacer pushes the search and menu buttons to the right side.
+            if (!showField) Spacer(Modifier.weight(1f))
+            if (!showField) {
+                IconButton(onClick = { searchOpen = true }) {
+                    Icon(Icons.Filled.Search, contentDescription = "جستجو")
+                }
+            }
             Spacer(Modifier.width(4.dp))
-            var menuOpen by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
-                }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(28.dp)) {
-                        DropdownMenuItem(
-                            text = { Text("بایگانی") },
-                            leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenArchive() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("مسدودها") },
-                            leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenBlocked() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("سطل زباله") },
-                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenTrash() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("تنظیمات") },
-                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenSettings() }
-                        )
-                    }
                 }
             }
         }
@@ -278,11 +303,11 @@ fun InboxScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onOpenThread(msg.threadId) }
+                                .clickable { onOpenMessage(msg.threadId, msg.id) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Avatar(name, categoryColor(MessageCategory.PERSONAL), sizeDp = 40)
+                            Avatar(name, avatarColorFor(name), sizeDp = 40)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -311,22 +336,54 @@ fun InboxScreen(
                 }
             }
         } else {
-            if (showChips) LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) {
-                items(InboxFilter.entries.filter { it == InboxFilter.ALL || chipOn(it.name) }) { f ->
-                    FilterChip(
-                        selected = f == filter,
-                        onClick = { filter = f },
-                        shape = RoundedCornerShape(50),
-                        label = { Text(f.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = filterColor(f).copy(alpha = 0.12f),
-                            labelColor = filterColor(f),
-                            selectedContainerColor = filterColor(f),
-                            selectedLabelColor = Color.White
-                        )
+            AnimatedVisibility(visible = menuOpen) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    MenuAction("بایگانی", Icons.Filled.Archive) { menuOpen = false; onOpenArchive() }
+                    MenuAction("مسدودها", Icons.Filled.Block) { menuOpen = false; onOpenBlocked() }
+                    MenuAction("سطل زباله", Icons.Filled.Delete) { menuOpen = false; onOpenTrash() }
+                    MenuAction("تنظیمات", Icons.Filled.Settings) { menuOpen = false; onOpenSettings() }
+                }
+            }
+            if (showChips) {
+                var editingChips by remember { mutableStateOf(false) }
+                val visibleFilters = chipOrderState
+                    .map { InboxFilter.valueOf(it) }
+                    .filter { it == InboxFilter.ALL || chipOn(it.name) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 8.dp)
+                    ) {
+                        items(visibleFilters) { f ->
+                            FilterChip(
+                                selected = f == filter,
+                                onClick = { filter = f },
+                                shape = RoundedCornerShape(50),
+                                label = { Text(f.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = filterColor(f).copy(alpha = 0.12f),
+                                    labelColor = filterColor(f),
+                                    selectedContainerColor = filterColor(f),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+                if (editingChips) {
+                    ChipOrderDialog(
+                        order = chipOrderState,
+                        onChange = {
+                            chipOrderState = it
+                            onChipOrderChange(it)
+                        },
+                        onDismiss = { editingChips = false }
                     )
                 }
             }
@@ -363,6 +420,7 @@ fun InboxScreen(
                             conversation = conv,
                             pinned = conv.threadId in pinnedIds,
                             selected = isSelected,
+                            showBadge = badgeOn,
                             photoUri = photos[phoneKey(conv.address)],
                             onClick = {
                                 if (selected.isNotEmpty()) {
@@ -379,5 +437,63 @@ fun InboxScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun ChipOrderDialog(order: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("تمام") } },
+        title = { Text("ترتیب دسته‌ها") },
+        text = {
+            Column {
+                order.forEachIndexed { i, name ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(InboxFilter.valueOf(name).label, modifier = Modifier.weight(1f))
+                        IconButton(
+                            enabled = i > 0,
+                            onClick = { onChange(order.toMutableList().also { java.util.Collections.swap(it, i, i - 1) }) }
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "بالا")
+                        }
+                        IconButton(
+                            enabled = i < order.lastIndex,
+                            onClick = { onChange(order.toMutableList().also { java.util.Collections.swap(it, i, i + 1) }) }
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "پایین")
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+/** Fades the top edge of the list, so messages disappear softly as they scroll up. */
+private fun Modifier.fadingTopEdge(height: Dp = 28.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color.Black),
+                startY = 0f,
+                endY = height.toPx()
+            ),
+            blendMode = BlendMode.DstIn
+        )
+    }
+
+@Composable
+private fun MenuAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }

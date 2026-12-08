@@ -65,12 +65,21 @@ fun formatTime(timestamp: Long): String =
 private fun toPersianDigits(text: String): String =
     text.map { c -> if (c in '0'..'9') '۰' + (c - '0') else c }.joinToString("")
 
-/** Gregorian to Jalali (Persian solar) date. Returns (year, month, day). */
-fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+/** Gregorian to Jalali (Persian solar) date. Returns (year, month, day). Verified against known dates. */
+fun gregorianToJalali(gy0: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
     val gdm = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    var gy = gy0
+    var jy: Int
+    if (gy > 1600) {
+        jy = 979
+        gy -= 1600
+    } else {
+        jy = 0
+        gy -= 621
+    }
     val gy2 = if (gm > 2) gy + 1 else gy
-    var days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 + gd + gdm[gm - 1]
-    var jy = -1595 + 33 * (days / 12053)
+    var days = 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 - 80 + gd + gdm[gm - 1]
+    jy += 33 * (days / 12053)
     days %= 12053
     jy += 4 * (days / 1461)
     days %= 1461
@@ -119,7 +128,7 @@ fun formatDateSmart(timestamp: Long): String {
         then.get(Calendar.MONTH) + 1,
         then.get(Calendar.DAY_OF_MONTH)
     )
-    return toPersianDigits("$jd ${persianMonths[jm - 1]} $jy")
+    return "\u200F" + toPersianDigits("$jd ${persianMonths[jm - 1]} $jy")
 }
 
 /** True when the text is only emoji or symbols (no letters, digits or spaces). */
@@ -170,6 +179,7 @@ fun ConversationRow(
     pinned: Boolean,
     selected: Boolean = false,
     photoUri: String? = null,
+    showBadge: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -220,10 +230,10 @@ fun ConversationRow(
             }
             Text(
                 formatDateSmart(conversation.lastTimestamp),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (conversation.unreadCount > 0) {
+            if (showBadge && conversation.unreadCount > 0) {
                 Box(
                     modifier = Modifier
                         .padding(top = 4.dp)
@@ -415,3 +425,12 @@ fun NewMessageBubble(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Icon(Icons.Filled.Edit, contentDescription = "پیام جدید")
     }
 }
+
+private val avatarPalette = listOf(
+    Color(0xFF26A69A), Color(0xFF5C6BC0), Color(0xFFEF5350), Color(0xFFAB47BC),
+    Color(0xFFFFA726), Color(0xFF42A5F5), Color(0xFF66BB6A), Color(0xFFEC407A)
+)
+
+/** A stable color for each name, so every conversation has its own avatar color. */
+fun avatarColorFor(name: String): Color =
+    avatarPalette[kotlin.math.abs(name.hashCode()) % avatarPalette.size]
