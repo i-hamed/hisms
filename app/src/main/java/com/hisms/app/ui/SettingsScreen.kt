@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -281,6 +283,87 @@ fun SettingsScreen(
                                 }
                             )
                         }
+                    }
+                }
+
+                SectionLabel("حس اسکرول (آزمایشی)")
+                var scrollSpeedUi by remember { mutableStateOf(settings.scrollSpeed()) }
+                var scrollFrictionUi by remember { mutableStateOf(settings.scrollFriction()) }
+                SettingsCard {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("شتاب کشیدن: ${"%.2f".format(scrollSpeedUi)}")
+                        Slider(
+                            value = scrollSpeedUi,
+                            onValueChange = {
+                                scrollSpeedUi = it
+                                settings.setScrollSpeed(it)
+                            },
+                            valueRange = 0.3f..2.5f
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("اصطکاک (بزرگ‌تر = زودتر می‌ایستد): ${"%.2f".format(scrollFrictionUi)}")
+                        Slider(
+                            value = scrollFrictionUi,
+                            onValueChange = {
+                                scrollFrictionUi = it
+                                settings.setScrollFriction(it)
+                            },
+                            valueRange = 0.3f..3f
+                        )
+                    }
+                }
+
+                SectionLabel("کاغذدیواری گفتگو")
+                var wallpaper by remember { mutableStateOf(settings.wallpaper()) }
+                SettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        listOf(
+                            0 to Color(0xFF1C1F26),
+                            1 to Color(0xFF6D28D9),
+                            2 to Color(0xFF064E3B),
+                            3 to Color(0xFF1E293B),
+                            4 to Color(0xFF57534E)
+                        ).forEach { (key, color) ->
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                                    .border(
+                                        if (wallpaper == key) 3.dp else 1.dp,
+                                        MaterialTheme.colorScheme.primary,
+                                        CircleShape
+                                    )
+                                    .clickable {
+                                        wallpaper = key
+                                        settings.setWallpaper(key)
+                                    }
+                            )
+                        }
+                    }
+                }
+
+                SectionLabel("پشتیبانی")
+                val context = LocalContext.current
+                SettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/i-hamed/hisms/issues"))
+                                )
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("گزارش مشکل و پیشنهاد", modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.Info, contentDescription = null)
                     }
                 }
 

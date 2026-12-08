@@ -1,5 +1,11 @@
 package com.hisms.app.ui
 
+import kotlin.math.abs
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawWithContent
@@ -94,6 +100,7 @@ private fun filterColor(filter: InboxFilter): Color = when (filter) {
     InboxFilter.BANK -> Color(0xFF3B82F6)
     InboxFilter.OFFERS -> Color(0xFFEC4899)
     InboxFilter.OTHER -> Color(0xFF64748B)
+    InboxFilter.STARRED -> Color(0xFFFACC15)
     InboxFilter.ARCHIVED -> Color(0xFFF59E0B)
 }
 
@@ -105,6 +112,7 @@ enum class InboxFilter(val label: String) {
     BANK("بانکی"),
     OFFERS("پیشنهادات"),
     OTHER("سایر"),
+    STARRED("ستاره‌دار"),
     ARCHIVED("بایگانی")
 }
 
@@ -137,12 +145,15 @@ fun InboxScreen(
     showChips: Boolean = true,
     archivedIds: Set<Long>,
     pinnedIds: Set<Long>,
+    starredThreadIds: Set<Long> = emptySet(),
     selected: Set<Long>,
     initialFilter: InboxFilter = InboxFilter.ALL,
     chipOn: (String) -> Boolean = { true },
     chipOrder: List<String> = emptyList(),
     onChipOrderChange: (List<String>) -> Unit = {},
     badgeOn: Boolean = true,
+    scrollSpeed: Float = 1f,
+    scrollFriction: Float = 1f,
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
     onOpenMessage: (Long, Long) -> Unit = { threadId, _ -> onOpenThread(threadId) },
@@ -194,6 +205,7 @@ fun InboxScreen(
                 InboxFilter.BANK -> conv.category == MessageCategory.BANK
                 InboxFilter.OFFERS -> conv.category == MessageCategory.OFFERS
                 InboxFilter.OTHER -> conv.category == MessageCategory.OTHER
+                InboxFilter.STARRED -> conv.threadId in starredThreadIds
             }
             matchesArchive && matchesFilter
         }
@@ -413,7 +425,38 @@ fun InboxScreen(
             } else if (visible.isEmpty()) {
                 EmptyState("پیامی برای نمایش نیست")
             } else {
-                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp)) {
+                // Pinned chats float at the top like stories, in every category.
+                val pinnedConvs = named.filter { it.threadId in pinnedIds }
+                if (pinnedConvs.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    ) {
+                        items(pinnedConvs, key = { it.threadId }) { conv ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .width(64.dp)
+                                    .clickable { onOpenThread(conv.threadId) }
+                            ) {
+                                ContactAvatar(conv.displayName, photos[phoneKey(conv.address)], sizeDp = 52)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    conv.displayName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+                LazyColumn(
+                    state = listState,
+                    flingBehavior = tunedFling(scrollSpeed, scrollFriction),
+                    contentPadding = PaddingValues(bottom = 120.dp)
+                ) {
                     items(visible, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
                         ConversationRow(
@@ -495,5 +538,29 @@ private fun MenuAction(label: String, icon: ImageVector, onClick: () -> Unit) {
     ) {
         Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/**
+ * A fling behavior with two tunable values:
+ * speed multiplies the starting velocity, friction makes the list stop sooner (bigger) or later (smaller).
+ */
+@Composable
+fun tunedFling(speed: Float, friction: Float): FlingBehavior {
+    val decay = remember(friction) { exponentialDecay<Float>(frictionMultiplier = friction) }
+    return remember(speed, decay) {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                var lastValue = 0f
+                AnimationState(initialValue = 0f, initialVelocity = initialVelocity * speed)
+                    .animateDecay(decay) {
+                        val delta = value - lastValue
+                        lastValue = value
+                        val consumed = scrollBy(delta)
+                        if (abs(delta - consumed) > 0.5f) cancelAnimation()
+                    }
+                return 0f
+            }
+        }
     }
 }

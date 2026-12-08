@@ -58,6 +58,49 @@ class AppSettings(context: Context) {
         prefs.edit().putString("recent_emojis", list.joinToString("|")).apply()
     }
 
+    /** Starred messages as (threadId, messageId) pairs. */
+    fun starredEntries(): List<Pair<Long, Long>> =
+        prefs.getString("starred", "").orEmpty().split("|")
+            .filter { it.contains(":") }
+            .map { entry -> entry.substringBefore(":").toLong() to entry.substringAfter(":").toLong() }
+
+    fun starredThreadIds(): Set<Long> = starredEntries().map { it.first }.toSet()
+
+    fun starredMessageIds(): Set<Long> = starredEntries().map { it.second }.toSet()
+
+    fun setStarred(threadId: Long, messageId: Long, on: Boolean) {
+        val list = starredEntries().toMutableList()
+        val entry = threadId to messageId
+        if (on) {
+            if (entry !in list) list.add(entry)
+        } else {
+            list.remove(entry)
+        }
+        prefs.edit()
+            .putString("starred", list.joinToString("|") { "${it.first}:${it.second}" })
+            .apply()
+    }
+
+    /** Chat background: 0 = plain, 1..4 = gradients. */
+    fun wallpaper(): Int = prefs.getInt("wallpaper", 0)
+
+    fun setWallpaper(value: Int) {
+        prefs.edit().putInt("wallpaper", value).apply()
+    }
+
+    /** Scroll tuning (experimental): speed multiplier and friction for the chat list. */
+    fun scrollSpeed(): Float = prefs.getFloat("scroll_speed", 1f)
+
+    fun setScrollSpeed(value: Float) {
+        prefs.edit().putFloat("scroll_speed", value).apply()
+    }
+
+    fun scrollFriction(): Float = prefs.getFloat("scroll_friction", 1f)
+
+    fun setScrollFriction(value: Float) {
+        prefs.edit().putFloat("scroll_friction", value).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

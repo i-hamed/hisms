@@ -430,6 +430,9 @@ private fun AppContent(
                                 chipOrder = settings.chipOrder(),
                                 onChipOrderChange = { settings.setChipOrder(it) },
                                 badgeOn = settings.showUnreadBadge,
+                                starredThreadIds = settings.starredThreadIds(),
+                                scrollSpeed = settings.scrollSpeed(),
+                                scrollFriction = settings.scrollFriction(),
                                 onSelectedChange = { selectedConvs = it },
                                 onOpenMessage = { threadId, messageId ->
                                     pendingScrollId = messageId

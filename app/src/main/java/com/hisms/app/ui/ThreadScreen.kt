@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.graphics.Brush
 import com.hisms.app.data.AppSettings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material.icons.filled.Add
@@ -187,6 +188,8 @@ fun ThreadScreen(
     val focusRequester = remember { FocusRequester() }
     val appSettings = remember { AppSettings(context) }
     var recent by remember { mutableStateOf(appSettings.recentEmojis()) }
+    var infoMsg by remember { mutableStateOf<SmsMessage?>(null) }
+    var starred by remember { mutableStateOf(appSettings.starredMessageIds()) }
     var inputFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -197,7 +200,7 @@ fun ThreadScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(wallpaperBrush(appSettings.wallpaper()))) {
         if (!selecting) {
             Row(
                 modifier = Modifier
@@ -343,6 +346,8 @@ fun ThreadScreen(
                             onClick = {
                                 if (selecting) {
                                     selection = if (isSelected) selection - msg.id else selection + msg.id
+                                } else {
+                                    infoMsg = msg
                                 }
                             },
                             onLongClick = {
@@ -521,6 +526,18 @@ fun ThreadScreen(
         }
     }
 
+    infoMsg?.let { m ->
+        MessageInfoDialog(
+            msg = m,
+            starred = m.id in starred,
+            onToggleStar = { on ->
+                appSettings.setStarred(m.threadId, m.id, on)
+                starred = appSettings.starredMessageIds()
+            },
+            onDismiss = { infoMsg = null }
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -673,4 +690,56 @@ private fun insertLocation(context: Context, onLink: (String) -> Unit) {
             lat, lng, lat, lng
         )
     )
+}
+
+private fun wallpaperBrush(key: Int): Brush = when (key) {
+    1 -> Brush.verticalGradient(listOf(Color(0xFF1E3A8A), Color(0xFF6D28D9)))
+    2 -> Brush.verticalGradient(listOf(Color(0xFF064E3B), Color(0xFF1E3A8A)))
+    3 -> Brush.verticalGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B)))
+    4 -> Brush.verticalGradient(listOf(Color(0xFF3F3A34), Color(0xFF57534E)))
+    else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+}
+
+@Composable
+private fun MessageInfoDialog(
+    msg: SmsMessage,
+    starred: Boolean,
+    onToggleStar: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val direction = if (msg.isIncoming) "دریافتی" else "ارسال‌شده"
+    val statusText = when {
+        msg.failed -> "ارسال نشد"
+        msg.isIncoming -> "-"
+        msg.status == 0 -> "تحویل داده شد"
+        else -> "ارسال شد"
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("جزئیات پیام") },
+        text = {
+            Column {
+                InfoLine("زمان", "${formatDateSmart(msg.timestamp)} - ${formatTime(msg.timestamp)}")
+                InfoLine("نوع", direction)
+                InfoLine("شماره", msg.address)
+                if (msg.subId >= 0) InfoLine("شناسه‌ی سیم", msg.subId.toString())
+                InfoLine("وضعیت", statusText)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onToggleStar(!starred) }) {
+                Text(if (starred) "حذف ستاره" else "ستاره‌دار کردن")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
 }
