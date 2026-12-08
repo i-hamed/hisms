@@ -198,7 +198,7 @@ private fun AppRoot() {
     var accent by remember { mutableStateOf(settings.accentKey) }
     var font by remember { mutableStateOf(settings.fontKey) }
     val dark = when (themeMode) {
-        "dark" -> true
+        "dark", "amoled" -> true
         "light" -> false
         else -> isSystemInDarkTheme()
     }

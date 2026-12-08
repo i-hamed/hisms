@@ -267,6 +267,8 @@ fun InboxScreen(
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
                 )
             }
+            // When the field is hidden, this spacer pushes the search and menu buttons to the right side.
+            if (!showField) Spacer(Modifier.weight(1f))
             if (!showField) {
                 IconButton(onClick = { searchOpen = true }) {
                     Icon(Icons.Filled.Search, contentDescription = "جستجو")

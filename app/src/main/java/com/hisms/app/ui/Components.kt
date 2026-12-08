@@ -128,7 +128,7 @@ fun formatDateSmart(timestamp: Long): String {
         then.get(Calendar.MONTH) + 1,
         then.get(Calendar.DAY_OF_MONTH)
     )
-    return toPersianDigits("$jd ${persianMonths[jm - 1]} $jy")
+    return "\u200F" + toPersianDigits("$jd ${persianMonths[jm - 1]} $jy")
 }
 
 /** True when the text is only emoji or symbols (no letters, digits or spaces). */

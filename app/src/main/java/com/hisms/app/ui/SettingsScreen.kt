@@ -1,5 +1,8 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -118,6 +121,12 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 12.dp)
                 )
+                Text(
+                    "نسخه ${appVersionName()}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 12.dp)
+                )
                 DefaultAppHeader(isDefault)
                 Spacer(Modifier.height(16.dp))
                 SettingsCard {
@@ -221,39 +230,53 @@ fun SettingsScreen(
                     }
                 }
 
-                SectionLabel("ترتیب دسته‌ها")
-                var editingOrder by remember { mutableStateOf(false) }
-                var orderState by remember {
+                SectionLabel("دسته‌ها: ترتیب و نمایش")
+                var chipOrderState by remember {
                     mutableStateOf((settings.chipOrder() + InboxFilter.entries.map { it.name }).distinct())
                 }
-                SettingsCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { editingOrder = true }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("جابه‌جایی دسته‌ها در نوار", modifier = Modifier.weight(1f))
-                        Icon(Icons.Filled.Edit, contentDescription = null)
-                    }
+                var chipEnabled by remember {
+                    mutableStateOf(InboxFilter.entries.associate { it.name to settings.chipEnabled(it.name) })
                 }
-                if (editingOrder) {
-                    ChipOrderDialog(
-                        order = orderState,
-                        onChange = {
-                            orderState = it
-                            settings.setChipOrder(it)
-                        },
-                        onDismiss = { editingOrder = false }
-                    )
-                }
-
-                SectionLabel("دسته‌هایی که در نوار نشان داده شوند")
                 SettingsCard {
-                    InboxFilter.entries.filter { it != InboxFilter.ALL }.forEach { f ->
-                        SwitchRow(Icons.Filled.FilterList, Color(0xFF3B82F6), f.label, settings.chipEnabled(f.name)) {
-                            settings.setChipEnabled(f.name, it)
+                    chipOrderState.filter { it != InboxFilter.ALL.name }.forEach { name ->
+                        val label = InboxFilter.valueOf(name).label
+                        val index = chipOrderState.indexOf(name)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            IconButton(
+                                enabled = index > 0,
+                                onClick = {
+                                    val list = chipOrderState.toMutableList()
+                                    java.util.Collections.swap(list, index, index - 1)
+                                    chipOrderState = list
+                                    settings.setChipOrder(list)
+                                }
+                            ) {
+                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "بالا")
+                            }
+                            IconButton(
+                                enabled = index < chipOrderState.lastIndex,
+                                onClick = {
+                                    val list = chipOrderState.toMutableList()
+                                    java.util.Collections.swap(list, index, index + 1)
+                                    chipOrderState = list
+                                    settings.setChipOrder(list)
+                                }
+                            ) {
+                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "پایین")
+                            }
+                            Switch(
+                                checked = chipEnabled[name] ?: true,
+                                onCheckedChange = {
+                                    chipEnabled = chipEnabled + (name to it)
+                                    settings.setChipEnabled(name, it)
+                                }
+                            )
                         }
                     }
                 }
@@ -589,8 +612,8 @@ private fun FontTile(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .width(72.dp)
-                .height(72.dp)
+                .width(60.dp)
+                .height(60.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .border(
                     width = if (selected) 2.dp else 1.dp,
@@ -609,7 +632,8 @@ private fun FontTile(
         Spacer(Modifier.height(6.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -622,8 +646,8 @@ private fun ThemeTile(label: String, key: String, selected: Boolean, onClick: ()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .width(92.dp)
-                .height(64.dp)
+                .width(74.dp)
+                .height(60.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .border(
                     width = if (selected) 2.dp else 1.dp,
@@ -638,6 +662,7 @@ private fun ThemeTile(label: String, key: String, selected: Boolean, onClick: ()
                     Box(modifier = Modifier.weight(1f).fillMaxHeight().background(Color(0xFF1C1F26)))
                 }
                 "dark" -> Box(modifier = Modifier.fillMaxSize().background(Color(0xFF1C1F26)))
+                "amoled" -> Box(modifier = Modifier.fillMaxSize().background(Color.Black))
                 else -> Box(modifier = Modifier.fillMaxSize().background(Color.White))
             }
             Column(modifier = Modifier.padding(10.dp)) {
@@ -664,5 +689,16 @@ private fun ThemeTile(label: String, key: String, selected: Boolean, onClick: ()
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+/** The app version name from the package, e.g. "0.1.17". */
+@Composable
+private fun appVersionName(): String {
+    val context = LocalContext.current
+    return try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    } catch (e: Exception) {
+        ""
     }
 }

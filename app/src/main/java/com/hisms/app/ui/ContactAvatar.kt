@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import android.provider.ContactsContract
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -42,7 +43,13 @@ fun ContactAvatar(name: String, photoUri: String?, sizeDp: Int = 44) {
     val photo by produceState<ImageBitmap?>(initialValue = null, photoUri) {
         value = if (photoUri == null) null else withContext(Dispatchers.IO) {
             try {
-                context.contentResolver.openInputStream(Uri.parse(photoUri))
+                val uri = Uri.parse(photoUri)
+                val highRes = try {
+                    ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver, uri, true)
+                } catch (e: Exception) {
+                    null
+                }
+                (highRes ?: context.contentResolver.openInputStream(uri))
                     ?.use { BitmapFactory.decodeStream(it) }
                     ?.asImageBitmap()
             } catch (e: Exception) {
