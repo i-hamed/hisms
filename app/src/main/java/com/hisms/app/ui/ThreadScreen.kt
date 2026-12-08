@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
@@ -152,6 +154,8 @@ fun ThreadScreen(
     var simSub by rememberSaveable { mutableStateOf(-1) }
     val chosenSim = if (simSub in sims) simSub else (sims.firstOrNull() ?: -1)
     var showEmoji by remember { mutableStateOf(false) }
+    var inputFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!selecting) {
@@ -350,8 +354,15 @@ fun ThreadScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { showEmoji = true }) {
-                    Text("🙂", fontSize = 20.sp)
+                IconButton(onClick = {
+                    if (showEmoji) {
+                        showEmoji = false
+                    } else {
+                        focusManager.clearFocus()
+                        showEmoji = true
+                    }
+                }) {
+                    Text("🙂", fontSize = 22.sp)
                 }
                 if (sims.size > 1) {
                     val index = sims.indexOf(chosenSim)
@@ -366,10 +377,23 @@ fun ThreadScreen(
                             .padding(horizontal = 8.dp, vertical = 6.dp)
                     )
                 }
+                if (inputFocused || showEmoji) {
+                    IconButton(onClick = {
+                        focusManager.clearFocus()
+                        showEmoji = false
+                    }) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "بستن کیبورد")
+                    }
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged {
+                            inputFocused = it.isFocused
+                            if (it.isFocused) showEmoji = false
+                        },
                     shape = RoundedCornerShape(24.dp),
                     placeholder = { Text("پیام…") },
                     supportingText = if (draft.isEmpty()) null else counterSlot,
@@ -388,6 +412,9 @@ fun ThreadScreen(
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+            if (showEmoji) {
+                EmojiPanel(onPick = { draft += it })
             }
         } else {
             Surface(
@@ -431,10 +458,6 @@ fun ThreadScreen(
                 }
             }
         }
-    }
-
-    if (showEmoji) {
-        EmojiDialog(onPick = { draft += it }, onDismiss = { showEmoji = false })
     }
 
     if (confirmDelete) {
@@ -517,29 +540,31 @@ private val emojiSet = listOf(
 )
 
 @Composable
-private fun EmojiDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } },
-        title = { Text("اموجی") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                emojiSet.chunked(7).forEach { row ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        row.forEach { e ->
-                            Text(
-                                e,
-                                fontSize = 26.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onPick(e) }
-                                    .padding(6.dp)
-                            )
-                        }
+private fun EmojiPanel(onPick: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(280.dp)
+            .background(MaterialTheme.colorScheme.surface)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Column {
+            emojiSet.chunked(8).forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { e ->
+                        Text(
+                            e,
+                            fontSize = 32.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onPick(e) }
+                                .padding(vertical = 8.dp)
+                        )
                     }
                 }
             }
         }
-    )
+    }
 }

@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.material.icons.filled.Edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -217,6 +218,34 @@ fun SettingsScreen(
                     SwitchRow(Icons.Filled.FilterList, Color(0xFF3B82F6), "نوار دسته‌بندی بالای پیام‌ها", settings.showCategoryChips) {
                         settings.showCategoryChips = it
                     }
+                }
+
+                SectionLabel("ترتیب دسته‌ها")
+                var editingOrder by remember { mutableStateOf(false) }
+                var orderState by remember {
+                    mutableStateOf((settings.chipOrder() + InboxFilter.entries.map { it.name }).distinct())
+                }
+                SettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { editingOrder = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("جابه‌جایی دسته‌ها در نوار", modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.Edit, contentDescription = null)
+                    }
+                }
+                if (editingOrder) {
+                    ChipOrderDialog(
+                        order = orderState,
+                        onChange = {
+                            orderState = it
+                            settings.setChipOrder(it)
+                        },
+                        onDismiss = { editingOrder = false }
+                    )
                 }
 
                 SectionLabel("دسته‌هایی که در نوار نشان داده شوند")

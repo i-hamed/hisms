@@ -1,5 +1,19 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Edit
@@ -184,14 +198,26 @@ fun InboxScreen(
 
     val visibleIds = visible.map { it.threadId }.toSet()
 
+    // Collapsed once the list has scrolled a bit: the title hides and the search field becomes an icon.
+    val collapsed by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 80 }
+    }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(collapsed) {
+        if (collapsed && query.isBlank()) searchOpen = false
+    }
+    val showField = !collapsed || searchOpen || query.isNotBlank()
+
     Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
         if (selected.isEmpty()) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            AnimatedVisibility(visible = !collapsed, exit = fadeOut() + shrinkVertically()) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
         } else {
             Row(
                 modifier = Modifier
@@ -225,15 +251,27 @@ fun InboxScreen(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+            AnimatedVisibility(
+                visible = showField,
                 modifier = Modifier.weight(1f),
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                placeholder = { Text("جستجو در همه‌ی پیام‌ها") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
-            )
+                enter = fadeIn() + expandHorizontally(),
+                exit = fadeOut() + shrinkHorizontally()
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    placeholder = { Text("جستجو در همه‌ی پیام‌ها") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
+                )
+            }
+            if (!showField) {
+                IconButton(onClick = { searchOpen = true }) {
+                    Icon(Icons.Filled.Search, contentDescription = "جستجو")
+                }
+            }
             Spacer(Modifier.width(4.dp))
             var menuOpen by remember { mutableStateOf(false) }
             Box {
@@ -347,9 +385,6 @@ fun InboxScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { editingChips = true }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "ویرایش نوار دسته‌ها")
-                    }
                 }
                 if (editingChips) {
                     ChipOrderDialog(
@@ -388,7 +423,7 @@ fun InboxScreen(
             } else if (visible.isEmpty()) {
                 EmptyState("پیامی برای نمایش نیست")
             } else {
-                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp)) {
+                LazyColumn(state = listState, modifier = Modifier.fadingTopEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
                     items(visible, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
                         ConversationRow(
@@ -415,7 +450,7 @@ fun InboxScreen(
 }
 
 @Composable
-private fun ChipOrderDialog(order: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
+internal fun ChipOrderDialog(order: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("تمام") } },
@@ -443,3 +478,18 @@ private fun ChipOrderDialog(order: List<String>, onChange: (List<String>) -> Uni
         }
     )
 }
+
+/** Fades the top edge of the list, so messages disappear softly as they scroll up. */
+private fun Modifier.fadingTopEdge(height: Dp = 28.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color.Black),
+                startY = 0f,
+                endY = height.toPx()
+            ),
+            blendMode = BlendMode.DstIn
+        )
+    }
