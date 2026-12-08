@@ -254,6 +254,7 @@ private fun AppContent(
     var contactList by remember { mutableStateOf<List<ContactEntry>>(emptyList()) }
     var contactPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
+    var pendingScrollId by remember { mutableStateOf<Long?>(null) }
     var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
     var pinnedIds by remember { mutableStateOf(settings.pinnedThreads()) }
     var pinnedMsgIds by remember { mutableStateOf(settings.pinnedMessages()) }
@@ -428,7 +429,15 @@ private fun AppContent(
                                 chipOn = { settings.chipEnabled(it) },
                                 chipOrder = settings.chipOrder(),
                                 onChipOrderChange = { settings.setChipOrder(it) },
+                                badgeOn = settings.showUnreadBadge,
                                 onSelectedChange = { selectedConvs = it },
+                                onOpenMessage = { threadId, messageId ->
+                                    pendingScrollId = messageId
+                                    route = Route.Thread(threadId)
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { repo.markThreadRead(threadId) }
+                                    }
+                                },
                                 onOpenThread = { id ->
                                     route = Route.Thread(id)
                                     scope.launch {
@@ -620,6 +629,8 @@ private fun AppContent(
                                             ).show()
                                         }
                                     },
+                                    scrollToId = pendingScrollId,
+                                    onScrolled = { pendingScrollId = null },
                                     onSend = { text, sub ->
                                         if (address != null) {
                                             scope.launch {
@@ -692,6 +703,7 @@ private fun AppContent(
                     if (inList && selectedConvs.isNotEmpty()) {
                         SelectionBar(
                             modifier = Modifier.align(Alignment.BottomCenter),
+                            pinned = selectedConvs.isNotEmpty() && selectedConvs.all { it in pinnedIds },
                             onPin = {
                                 val allPinned = selectedConvs.all { it in pinnedIds }
                                 selectedConvs.forEach { settings.setPinned(it, !allPinned) }
@@ -806,6 +818,7 @@ private fun PillTab(active: Boolean, icon: ImageVector, label: String, onClick: 
 @Composable
 private fun SelectionBar(
     modifier: Modifier = Modifier,
+    pinned: Boolean = false,
     onPin: () -> Unit,
     onArchive: () -> Unit,
     onBlock: () -> Unit,
@@ -826,7 +839,13 @@ private fun SelectionBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onPin) { Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن") }
+            IconButton(onClick = onPin) {
+                if (pinned) {
+                    Icon(Icons.Filled.Close, contentDescription = "پین نکردن")
+                } else {
+                    Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
+                }
+            }
             IconButton(onClick = onArchive) { Icon(Icons.Filled.Archive, contentDescription = "بایگانی") }
             IconButton(onClick = onBlock) { Icon(Icons.Filled.Block, contentDescription = "مسدود کردن") }
             IconButton(onClick = onDelete) {

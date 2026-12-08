@@ -179,6 +179,7 @@ fun ConversationRow(
     pinned: Boolean,
     selected: Boolean = false,
     photoUri: String? = null,
+    showBadge: Boolean = true,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -232,7 +233,7 @@ fun ConversationRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (conversation.unreadCount > 0) {
+            if (showBadge && conversation.unreadCount > 0) {
                 Box(
                     modifier = Modifier
                         .padding(top = 4.dp)
@@ -424,3 +425,12 @@ fun NewMessageBubble(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Icon(Icons.Filled.Edit, contentDescription = "پیام جدید")
     }
 }
+
+private val avatarPalette = listOf(
+    Color(0xFF26A69A), Color(0xFF5C6BC0), Color(0xFFEF5350), Color(0xFFAB47BC),
+    Color(0xFFFFA726), Color(0xFF42A5F5), Color(0xFF66BB6A), Color(0xFFEC407A)
+)
+
+/** A stable color for each name, so every conversation has its own avatar color. */
+fun avatarColorFor(name: String): Color =
+    avatarPalette[kotlin.math.abs(name.hashCode()) % avatarPalette.size]

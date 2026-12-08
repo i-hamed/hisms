@@ -228,6 +228,9 @@ fun SettingsScreen(
                     SwitchRow(Icons.Filled.FilterList, Color(0xFF3B82F6), "نوار دسته‌بندی بالای پیام‌ها", settings.showCategoryChips) {
                         settings.showCategoryChips = it
                     }
+                    SwitchRow(Icons.Filled.Notifications, Color(0xFFEF5350), "تعداد خوانده‌نشده روی گفتگوها", settings.showUnreadBadge) {
+                        settings.setShowUnreadBadge(it)
+                    }
                 }
 
                 SectionLabel("دسته‌ها: ترتیب و نمایش")

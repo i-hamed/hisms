@@ -68,7 +68,7 @@ fun ContactAvatar(name: String, photoUri: String?, sizeDp: Int = 44) {
                 .clip(CircleShape)
         )
     } else {
-        Avatar(name, categoryColor(MessageCategory.PERSONAL), sizeDp = sizeDp)
+        Avatar(name, avatarColorFor(name), sizeDp = sizeDp)
     }
 }
 

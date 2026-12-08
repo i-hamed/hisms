@@ -1,5 +1,16 @@
 package com.hisms.app.ui
 
+import java.util.Locale
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.widget.Toast
+import android.location.LocationManager
+import android.location.Location
+import android.content.pm.PackageManager
+import android.annotation.SuppressLint
+import android.Manifest
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.focus.onFocusChanged
@@ -102,6 +113,8 @@ fun smsCounter(text: String): String {
 fun ThreadScreen(
     title: String,
     photoUri: String?,
+    scrollToId: Long? = null,
+    onScrolled: () -> Unit = {},
     messages: List<SmsMessage>,
     pinnedMessageIds: Set<Long>,
     textScale: Float,
@@ -147,6 +160,12 @@ fun ThreadScreen(
         }
         out
     }
+    LaunchedEffect(scrollToId) {
+        val id = scrollToId ?: return@LaunchedEffect
+        val index = rows.indexOfFirst { it is SmsMessage && it.id == id }
+        if (index >= 0) listState.animateScrollToItem(index)
+        onScrolled()
+    }
     val pinned = remember(messages, pinnedMessageIds) {
         messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
     }
@@ -158,6 +177,13 @@ fun ThreadScreen(
     var showEmoji by remember { mutableStateOf(false) }
     var inputFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            insertLocation(context) { link -> draft = if (draft.isBlank()) link else "$draft\n$link" }
+        } else {
+            Toast.makeText(context, "برای فرستادن موقعیت باید دسترسی موقعیت را بدهی", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!selecting) {
@@ -356,6 +382,18 @@ fun ThreadScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(onClick = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) {
+                        insertLocation(context) { link -> draft = if (draft.isBlank()) link else "$draft\n$link" }
+                    } else {
+                        locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    }
+                }) {
+                    Icon(Icons.Filled.LocationOn, contentDescription = "ارسال موقعیت")
+                }
                 IconButton(onClick = {
                     if (showEmoji) {
                         showEmoji = false
@@ -569,4 +607,32 @@ private fun EmojiPanel(onPick: (String) -> Unit) {
             }
         }
     }
+}
+
+/**
+ * Reads the last known position and gives a link (OpenStreetMap) to it.
+ * The link is only put into the message box; the user still decides to send it.
+ */
+@SuppressLint("MissingPermission")
+private fun insertLocation(context: Context, onLink: (String) -> Unit) {
+    val manager = context.getSystemService(LocationManager::class.java)
+    val location: Location? = try {
+        manager?.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            ?: manager?.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+    } catch (e: SecurityException) {
+        null
+    }
+    if (location == null) {
+        Toast.makeText(context, "موقعیت پیدا نشد. GPS را روشن کن و دوباره امتحان کن", Toast.LENGTH_LONG).show()
+        return
+    }
+    val lat = location.latitude
+    val lng = location.longitude
+    onLink(
+        String.format(
+            Locale.US,
+            "موقعیت من: https://www.openstreetmap.org/?mlat=%.6f&mlon=%.6f#map=17/%.6f/%.6f",
+            lat, lng, lat, lng
+        )
+    )
 }

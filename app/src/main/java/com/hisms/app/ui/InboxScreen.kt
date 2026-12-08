@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -141,8 +142,10 @@ fun InboxScreen(
     chipOn: (String) -> Boolean = { true },
     chipOrder: List<String> = emptyList(),
     onChipOrderChange: (List<String>) -> Unit = {},
+    badgeOn: Boolean = true,
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
+    onOpenMessage: (Long, Long) -> Unit = { threadId, _ -> onOpenThread(threadId) },
     onOpenArchive: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenTrash: () -> Unit,
@@ -280,34 +283,6 @@ fun InboxScreen(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
                 }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(28.dp)) {
-                        DropdownMenuItem(
-                            text = { Text("بایگانی") },
-                            leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenArchive() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("مسدودها") },
-                            leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenBlocked() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("سطل زباله") },
-                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenTrash() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("تنظیمات") },
-                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                            onClick = { menuOpen = false; onOpenSettings() }
-                        )
-                    }
-                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -328,11 +303,11 @@ fun InboxScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onOpenThread(msg.threadId) }
+                                .clickable { onOpenMessage(msg.threadId, msg.id) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Avatar(name, categoryColor(MessageCategory.PERSONAL), sizeDp = 40)
+                            Avatar(name, avatarColorFor(name), sizeDp = 40)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -361,6 +336,19 @@ fun InboxScreen(
                 }
             }
         } else {
+            AnimatedVisibility(visible = menuOpen) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    MenuAction("بایگانی", Icons.Filled.Archive) { menuOpen = false; onOpenArchive() }
+                    MenuAction("مسدودها", Icons.Filled.Block) { menuOpen = false; onOpenBlocked() }
+                    MenuAction("سطل زباله", Icons.Filled.Delete) { menuOpen = false; onOpenTrash() }
+                    MenuAction("تنظیمات", Icons.Filled.Settings) { menuOpen = false; onOpenSettings() }
+                }
+            }
             if (showChips) {
                 var editingChips by remember { mutableStateOf(false) }
                 val visibleFilters = chipOrderState
@@ -425,13 +413,14 @@ fun InboxScreen(
             } else if (visible.isEmpty()) {
                 EmptyState("پیامی برای نمایش نیست")
             } else {
-                LazyColumn(state = listState, modifier = Modifier.fadingTopEdge(), contentPadding = PaddingValues(bottom = 120.dp)) {
+                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp)) {
                     items(visible, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
                         ConversationRow(
                             conversation = conv,
                             pinned = conv.threadId in pinnedIds,
                             selected = isSelected,
+                            showBadge = badgeOn,
                             photoUri = photos[phoneKey(conv.address)],
                             onClick = {
                                 if (selected.isNotEmpty()) {
@@ -495,3 +484,16 @@ private fun Modifier.fadingTopEdge(height: Dp = 28.dp): Modifier = this
             blendMode = BlendMode.DstIn
         )
     }
+
+@Composable
+private fun MenuAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}

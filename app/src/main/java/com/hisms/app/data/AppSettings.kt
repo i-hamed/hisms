@@ -42,6 +42,13 @@ class AppSettings(context: Context) {
         get() = prefs.getString("accent", "ocean") ?: "ocean"
         set(value) { prefs.edit().putString("accent", value).apply() }
 
+    /** Whether the unread count is shown on conversations. */
+    val showUnreadBadge: Boolean get() = prefs.getBoolean("unread_badge", true)
+
+    fun setShowUnreadBadge(on: Boolean) {
+        prefs.edit().putBoolean("unread_badge", on).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }
