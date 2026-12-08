@@ -1,5 +1,10 @@
 package com.hisms.app.ui
 
+import android.content.Intent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -197,6 +202,7 @@ fun ThreadScreen(
     val appSettings = remember { AppSettings(context) }
     var recent by remember { mutableStateOf(appSettings.recentEmojis()) }
     var infoMsg by remember { mutableStateOf<SmsMessage?>(null) }
+    var actionMsg by remember { mutableStateOf<SmsMessage?>(null) }
     var starred by remember { mutableStateOf(appSettings.starredMessageIds()) }
     var inputFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -349,7 +355,7 @@ fun ThreadScreen(
                                 if (selecting) {
                                     selection = if (isSelected) selection - msg.id else selection + msg.id
                                 } else {
-                                    infoMsg = msg
+                                    actionMsg = msg
                                 }
                             },
                             onLongClick = {
@@ -412,9 +418,9 @@ fun ThreadScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f))
                     .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Bottom
             ) {
                 IconButton(onClick = { showPlus = !showPlus }) {
                     Icon(Icons.Filled.Add, contentDescription = "بیشتر")
@@ -458,6 +464,8 @@ fun ThreadScreen(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
+                    minLines = 3,
+                    maxLines = 6,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color.Transparent,
                         unfocusedBorderColor = Color.Transparent,
@@ -537,6 +545,44 @@ fun ThreadScreen(
                 }
             }
         }
+    }
+
+    actionMsg?.let { m ->
+        MessageActionSheet(
+            msg = m,
+            starred = m.id in starred,
+            onDismiss = { actionMsg = null },
+            onSelect = {
+                selection = setOf(m.id)
+                actionMsg = null
+            },
+            onForward = {
+                shareText(context, m.body)
+                actionMsg = null
+            },
+            onToggleStar = { on ->
+                appSettings.setStarred(m.threadId, m.id, on)
+                starred = appSettings.starredMessageIds()
+                actionMsg = null
+            },
+            onDetails = {
+                infoMsg = m
+                actionMsg = null
+            },
+            onCopy = {
+                copyText(context, m.body)
+                actionMsg = null
+            },
+            onShare = {
+                shareText(context, m.body)
+                actionMsg = null
+            },
+            onDelete = {
+                selection = setOf(m.id)
+                actionMsg = null
+                confirmDelete = true
+            }
+        )
     }
 
     infoMsg?.let { m ->
@@ -734,5 +780,83 @@ private fun InfoLine(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun copyText(context: Context, text: String) {
+    context.getSystemService(ClipboardManager::class.java)
+        ?.setPrimaryClip(ClipData.newPlainText("message", text))
+    Toast.makeText(context, "کپی شد", Toast.LENGTH_SHORT).show()
+}
+
+private fun shareText(context: Context, text: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, "اشتراک‌گذاری"))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageActionSheet(
+    msg: SmsMessage,
+    starred: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: () -> Unit,
+    onForward: () -> Unit,
+    onToggleStar: (Boolean) -> Unit,
+    onDetails: () -> Unit,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                SheetItem("انتخاب متن", onSelect)
+                SheetItem("ارسال به...", onForward)
+                SheetItem(if (starred) "حذف ستاره" else "ستاره‌دار کردن") { onToggleStar(!starred) }
+                SheetItem("مشاهده‌ی جزئیات", onDetails)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    SheetAction(Icons.Filled.ContentCopy, "کپی متن", onCopy)
+                    SheetAction(Icons.Filled.Share, "اشتراک", onShare)
+                    SheetAction(Icons.Filled.Delete, "حذف", onDelete)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetItem(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+    )
+}
+
+@Composable
+private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick).padding(12.dp)
+    ) {
+        Icon(icon, contentDescription = label)
+        Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }

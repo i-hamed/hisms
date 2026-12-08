@@ -230,9 +230,9 @@ fun InboxScreen(
             AnimatedVisibility(visible = !collapsed, exit = fadeOut() + shrinkVertically()) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 0.dp)
                 )
             }
         } else {
@@ -366,7 +366,7 @@ fun InboxScreen(
                     MenuAction("تنظیمات", Icons.Filled.Settings) { menuOpen = false; onOpenSettings() }
                 }
             }
-            if (showChips) {
+            if (showChips && filter != InboxFilter.ARCHIVED) {
                 var editingChips by remember { mutableStateOf(false) }
                 val visibleFilters = chipOrderState
                     .map { InboxFilter.valueOf(it) }
