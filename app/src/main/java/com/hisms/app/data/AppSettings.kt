@@ -37,6 +37,49 @@ class AppSettings(context: Context) {
         get() = prefs.getFloat("font_scale", 1f)
         set(value) { prefs.edit().putFloat("font_scale", value).apply() }
 
+    /** Accent colour name: ocean, violet, lagoon, sunset or rose. */
+    var accentKey: String
+        get() = prefs.getString("accent", "ocean") ?: "ocean"
+        set(value) { prefs.edit().putString("accent", value).apply() }
+
+    /** Saved order of the category chips (names). */
+    fun chipOrder(): List<String> =
+        prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }
+
+    fun setChipOrder(order: List<String>) {
+        prefs.edit().putString("chip_order", order.joinToString(",")).apply()
+    }
+
+    /** Whether a category chip is shown (ALL is always shown). */
+    fun chipEnabled(name: String): Boolean = prefs.getBoolean("chip_$name", true)
+
+    fun setChipEnabled(name: String, on: Boolean) {
+        prefs.edit().putBoolean("chip_$name", on).apply()
+    }
+
+    /** Whether the category chips show above the conversation list. */
+    var showCategoryChips: Boolean
+        get() = prefs.getBoolean("show_chips", true)
+        set(value) { prefs.edit().putBoolean("show_chips", value).apply() }
+
+    /** Font name: default, condensed, light or medium. */
+    var fontKey: String
+        get() = prefs.getString("font", "default") ?: "default"
+        set(value) { prefs.edit().putString("font", value).apply() }
+
+    fun mutedKeys(): Set<String> =
+        prefs.getStringSet("muted", emptySet()).orEmpty().toSet()
+
+    fun isMuted(address: String): Boolean = phoneKey(address) in mutedKeys()
+
+    fun setMuted(address: String, muted: Boolean) {
+        val key = phoneKey(address)
+        if (key.isEmpty()) return
+        val set = prefs.getStringSet("muted", emptySet()).orEmpty().toMutableSet()
+        if (muted) set.add(key) else set.remove(key)
+        prefs.edit().putStringSet("muted", set).apply()
+    }
+
     fun archivedThreads(): Set<Long> =
         prefs.getStringSet("archived", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 

@@ -1,5 +1,13 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import android.telephony.SubscriptionManager
+import android.content.Context
+import androidx.compose.ui.draw.shadow
+import java.util.Calendar
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -56,6 +64,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +78,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
 import kotlin.math.ceil
 
 /** Approximate SMS count: 160 chars per SMS (70 with non-Latin text), 153/67 per part when split. */
@@ -86,8 +97,11 @@ fun smsCounter(text: String): String {
 @Composable
 fun ThreadScreen(
     title: String,
+    photoUri: String?,
     messages: List<SmsMessage>,
     pinnedMessageIds: Set<Long>,
+    textScale: Float,
+    onTextScaleChange: (Float) -> Unit,
     canManage: Boolean,
     isArchived: Boolean,
     isBlocked: Boolean,
@@ -95,27 +109,49 @@ fun ThreadScreen(
     onOpenProfile: () -> Unit,
     onToggleArchive: () -> Unit,
     onToggleBlock: () -> Unit,
-    onSend: (String) -> Unit,
+    onSend: (String, Int) -> Unit,
     onTogglePinMessages: (Set<Long>) -> Unit,
     onDeleteMessages: (Set<Long>) -> Unit
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
-    // Pinch with two fingers over the messages to change text size.
-    var textScale by rememberSaveable { mutableFloatStateOf(1f) }
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var flashId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(flashId) {
+        if (flashId != null) {
+            delay(2000)
+            flashId = null
+        }
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val currentScale by rememberUpdatedState(textScale)
     // Back leaves selection mode first, instead of closing the app.
     BackHandler(enabled = selection.isNotEmpty()) { selection = emptySet() }
 
     val ordered = remember(messages) { messages.sortedByDescending { it.timestamp } }
+    // Messages with a day label placed after the oldest message of each day (list is reversed).
+    val rows = remember(ordered) {
+        val out = mutableListOf<Any>()
+        ordered.forEachIndexed { i, m ->
+            out.add(m)
+            val next = ordered.getOrNull(i + 1)
+            if (next == null || dayKey(next.timestamp) != dayKey(m.timestamp)) {
+                out.add(DayMark(dayKey(m.timestamp), dayLabel(m.timestamp)))
+            }
+        }
+        out
+    }
     val pinned = remember(messages, pinnedMessageIds) {
         messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
     }
     val counterSlot: @Composable () -> Unit = { Text(smsCounter(draft)) }
     val selecting = selection.isNotEmpty()
+    val sims = remember { activeSims(context) }
+    var simSub by rememberSaveable { mutableStateOf(-1) }
+    val chosenSim = if (simSub in sims) simSub else (sims.firstOrNull() ?: -1)
+    var showEmoji by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!selecting) {
@@ -128,7 +164,7 @@ fun ThreadScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
                 }
-                Avatar(title, categoryColor(MessageCategory.PERSONAL), sizeDp = 36)
+                ContactAvatar(title, photoUri, sizeDp = 36)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     title,
@@ -177,7 +213,8 @@ fun ThreadScreen(
         pinned?.let { p ->
             Card(
                 onClick = {
-                    val index = ordered.indexOfFirst { it.id == p.id }
+                    flashId = p.id
+                    val index = rows.indexOfFirst { it is SmsMessage && it.id == p.id }
                     if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
                 },
                 modifier = Modifier
@@ -219,7 +256,7 @@ fun ThreadScreen(
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val zoom = event.calculateZoom()
                             if (zoom != 1f) {
-                                textScale = (textScale * zoom).coerceIn(0.8f, 2.2f)
+                                onTextScaleChange((currentScale * zoom).coerceIn(0.8f, 2.2f))
                                 event.changes.forEach { it.consume() }
                             }
                         } while (event.changes.any { it.pressed })
@@ -228,7 +265,12 @@ fun ThreadScreen(
             reverseLayout = true,
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
-            items(ordered, key = { it.id }) { msg ->
+            items(rows, key = { if (it is SmsMessage) it.id else (it as DayMark).key }) { row ->
+                if (row is DayMark) {
+                    DayChip(row.label)
+                    return@items
+                }
+                val msg = row as SmsMessage
                 val isSelected = msg.id in selection
                 val isPinnedMsg = msg.id in pinnedMessageIds
                 val otpCode = if (msg.category == MessageCategory.OTP) Categorizer.extractOtp(msg.body) else null
@@ -249,7 +291,9 @@ fun ThreadScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
+                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else if (msg.id == flashId) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            else Color.Transparent
                         )
                         .combinedClickable(
                             onClick = {
@@ -306,6 +350,22 @@ fun ThreadScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(onClick = { showEmoji = true }) {
+                    Text("🙂", fontSize = 20.sp)
+                }
+                if (sims.size > 1) {
+                    val index = sims.indexOf(chosenSim)
+                    Text(
+                        "سیم ${index + 1}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                            .clickable { simSub = sims[(index + 1) % sims.size] }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
@@ -318,7 +378,7 @@ fun ThreadScreen(
                 IconButton(onClick = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
-                        onSend(text)
+                        onSend(text, chosenSim)
                         draft = ""
                     }
                 }) {
@@ -347,7 +407,12 @@ fun ThreadScreen(
                         onTogglePinMessages(selection)
                         selection = emptySet()
                     }) {
-                        Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
+                        val allPinned = selection.all { it in pinnedMessageIds }
+                        if (allPinned) {
+                            Icon(Icons.Filled.Close, contentDescription = "پین نکردن")
+                        } else {
+                            Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
+                        }
                     }
                     IconButton(onClick = {
                         val text = messages
@@ -366,6 +431,10 @@ fun ThreadScreen(
                 }
             }
         }
+    }
+
+    if (showEmoji) {
+        EmojiDialog(onPick = { draft += it }, onDismiss = { showEmoji = false })
     }
 
     if (confirmDelete) {
@@ -387,4 +456,90 @@ fun ThreadScreen(
             }
         )
     }
+}
+
+
+private data class DayMark(val key: String, val label: String)
+
+private fun dayKey(timestamp: Long): String {
+    val c = Calendar.getInstance().apply { timeInMillis = timestamp }
+    return "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}"
+}
+
+private fun dayLabel(timestamp: Long): String {
+    val now = Calendar.getInstance()
+    val c = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val today = now.get(Calendar.YEAR) == c.get(Calendar.YEAR) &&
+        now.get(Calendar.DAY_OF_YEAR) == c.get(Calendar.DAY_OF_YEAR)
+    return if (today) "امروز" else formatDateSmart(timestamp)
+}
+
+@Composable
+private fun DayChip(label: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .background(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape(12.dp)
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+/** Subscription ids of the active SIMs (empty when the permission is missing). */
+private fun activeSims(context: Context): List<Int> = try {
+    context.getSystemService(SubscriptionManager::class.java)
+        ?.activeSubscriptionInfoList
+        ?.map { it.subscriptionId }
+        .orEmpty()
+} catch (e: SecurityException) {
+    emptyList()
+}
+
+private val emojiSet = listOf(
+    "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "🙂", "😉", "😊", "😇", "🥰", "😍", "🤩", "😘",
+    "😋", "😛", "😜", "🤪", "😎", "🤓", "🧐", "🤔", "🤫", "🤭", "😐", "😑", "😏", "😒", "🙄", "😬",
+    "😌", "😔", "😴", "😷", "🤒", "🤕", "🤢", "🤧", "🥵", "🥶", "😵", "🤯", "🥳", "😭", "😢", "😥",
+    "😰", "😱", "😤", "😡", "😠", "🤬", "👍", "👎", "👏", "🙏", "🤝", "💪", "👌", "✌️", "🤞", "👀",
+    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "💔", "💯", "🔥", "✨", "🎉", "🎁", "🌹", "🌸", "🌟",
+    "☀️", "🌙", "⭐", "☕", "🍕", "🍔", "🍟", "🍰", "🍎", "🌱", "🐶", "🐱", "🐻", "🦋", "🌈", "⚽",
+    "🎵", "📷", "📍", "✅", "❌", "⚠️", "💬", "📞"
+)
+
+@Composable
+private fun EmojiDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } },
+        title = { Text("اموجی") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                emojiSet.chunked(7).forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { e ->
+                            Text(
+                                e,
+                                fontSize = 26.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onPick(e) }
+                                    .padding(6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
 }

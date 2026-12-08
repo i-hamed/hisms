@@ -1,6 +1,8 @@
 package com.hisms.app.data
 
 import android.app.PendingIntent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -24,7 +26,8 @@ class SmsRepository(private val context: Context) {
             Telephony.Sms.DATE,
             Telephony.Sms.TYPE,
             Telephony.Sms.READ,
-            Telephony.Sms.STATUS
+            Telephony.Sms.STATUS,
+            Telephony.Sms.SUBSCRIPTION_ID
         )
 
         context.contentResolver.query(
@@ -48,7 +51,8 @@ class SmsRepository(private val context: Context) {
                     isRead = cursor.getInt(6) == 1,
                     category = Categorizer.categorize(body, address),
                     status = cursor.getInt(7),
-                    failed = type == Telephony.Sms.MESSAGE_TYPE_FAILED
+                    failed = type == Telephony.Sms.MESSAGE_TYPE_FAILED,
+                    subId = cursor.getInt(8)
                 )
             }
         }
@@ -96,6 +100,23 @@ class SmsRepository(private val context: Context) {
         }
     }
 
+    fun restoreMessages(items: List<TrashStore.Item>) {
+        items.forEach { item ->
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, item.address)
+                put(Telephony.Sms.BODY, item.body)
+                put(Telephony.Sms.DATE, item.timestamp)
+                put(Telephony.Sms.READ, 1)
+                put(
+                    Telephony.Sms.TYPE,
+                    if (item.isIncoming) Telephony.Sms.MESSAGE_TYPE_INBOX else Telephony.Sms.MESSAGE_TYPE_SENT
+                )
+            }
+            val uri = if (item.isIncoming) Telephony.Sms.Inbox.CONTENT_URI else Telephony.Sms.Sent.CONTENT_URI
+            context.contentResolver.insert(uri, values)
+        }
+    }
+
     fun deleteThread(threadId: Long) {
         context.contentResolver.delete(
             Telephony.Sms.CONTENT_URI,
@@ -104,44 +125,75 @@ class SmsRepository(private val context: Context) {
         )
     }
 
-    fun sendSms(address: String, body: String) {
-        val values = ContentValues().apply {
-            put(Telephony.Sms.ADDRESS, address)
-            put(Telephony.Sms.BODY, body)
-            put(Telephony.Sms.DATE, System.currentTimeMillis())
-            put(Telephony.Sms.READ, 1)
-            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
-        }
-        // Store first so the message appears in the thread immediately.
-        val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values) ?: return
-        val id = ContentUris.parseId(uri)
+    /**
+     * Sends a text. subId is the SIM to use (-1 for the default SIM).
+     * Returns null on success, or a short error message instead of crashing.
+     */
+    fun sendSms(address: String, body: String, subId: Int = -1): String? {
+        return try {
+            val now = System.currentTimeMillis()
+            val values = ContentValues().apply {
+                put(Telephony.Sms.ADDRESS, address)
+                put(Telephony.Sms.BODY, body)
+                put(Telephony.Sms.DATE, now)
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
+            }
+            // Store first so the message appears in the thread immediately.
+            val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
+                ?: return "could not save the message"
+            val id = ContentUris.parseId(uri)
 
-        val manager = smsManager()
-        val parts = manager.divideMessage(body)
+            // Always use the default SIM (simple and reliable).
+            val manager = if (subId >= 0) {
+                try {
+                    SmsManager.getSmsManagerForSubscriptionId(subId)
+                } catch (e: SecurityException) {
+                    smsManager()
+                }
+            } else {
+                smsManager()
+            }
+            val parts = manager.divideMessage(body)
+            val wantReport = AppSettings(context).deliveryReports
 
-        val sentIntent = Intent(context, SmsSentReceiver::class.java)
-            .putExtra(SmsSentReceiver.EXTRA_ID, id)
-        val sentPending = PendingIntent.getBroadcast(
-            context, id.toInt(), sentIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val sentList = ArrayList<PendingIntent>(parts.size)
-        repeat(parts.size) { sentList.add(sentPending) }
-
-        var deliveryList: ArrayList<PendingIntent>? = null
-        if (AppSettings(context).deliveryReports) {
-            val deliverIntent = Intent(context, DeliveryReceiver::class.java)
+            val sentIntent = Intent(context, SmsSentReceiver::class.java)
                 .putExtra(SmsSentReceiver.EXTRA_ID, id)
-            val deliverPending = PendingIntent.getBroadcast(
-                context, id.toInt() + 1, deliverIntent,
+                .putExtra(SmsSentReceiver.EXTRA_SUB, subId)
+            val sentPending = PendingIntent.getBroadcast(
+                context, id.toInt(), sentIntent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            deliveryList = ArrayList<PendingIntent>(parts.size).also { list ->
-                repeat(parts.size) { list.add(deliverPending) }
-            }
-        }
 
-        manager.sendMultipartTextMessage(address, null, parts, sentList, deliveryList)
+            var deliverPending: PendingIntent? = null
+            if (wantReport) {
+                val deliverIntent = Intent(context, DeliveryReceiver::class.java)
+                    .putExtra(SmsSentReceiver.EXTRA_ID, id)
+                // MUTABLE is required: the system adds the "pdu" extra to this intent.
+                deliverPending = PendingIntent.getBroadcast(
+                    context, id.toInt() + 1, deliverIntent,
+                    PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            }
+
+            if (parts.size == 1) {
+                manager.sendTextMessage(address, null, body, sentPending, deliverPending)
+            } else {
+                val sentList = ArrayList<PendingIntent>(parts.size)
+                repeat(parts.size) { sentList.add(sentPending) }
+                var deliveryList: ArrayList<PendingIntent>? = null
+                if (deliverPending != null) {
+                    deliveryList = ArrayList<PendingIntent>(parts.size).also { list ->
+                        repeat(parts.size) { list.add(deliverPending) }
+                    }
+                }
+                manager.sendMultipartTextMessage(address, null, parts, sentList, deliveryList)
+            }
+            null
+        } catch (e: Throwable) {
+            "${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+        }
     }
 
     @Suppress("DEPRECATION")

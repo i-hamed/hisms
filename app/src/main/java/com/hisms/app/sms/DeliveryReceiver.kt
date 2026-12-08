@@ -13,8 +13,19 @@ class DeliveryReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(SmsSentReceiver.EXTRA_ID, -1L)
         if (id < 0) return
         val pdu = intent.getByteArrayExtra("pdu") ?: return
-        val format = intent.getStringExtra("format")
-        val status = android.telephony.SmsMessage.createFromPdu(pdu, format)?.status ?: return
+
+        // Some phones send no format, or the other one; try the common ones before giving up.
+        val formats = listOfNotNull(intent.getStringExtra("format"), "3gpp", "3gpp2").distinct()
+        var status: Int? = null
+        for (format in formats) {
+            status = try {
+                android.telephony.SmsMessage.createFromPdu(pdu, format)?.status
+            } catch (e: Exception) {
+                null
+            }
+            if (status != null) break
+        }
+        if (status == null) return
 
         val values = ContentValues().apply {
             put(Telephony.Sms.STATUS, status)

@@ -72,7 +72,7 @@ fun CodeChip(code: String, onCopy: () -> Unit) {
         modifier = Modifier
             .padding(top = 6.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(BrandGradient)
+            .background(brandGradient())
             .clickable(onClick = onCopy)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically

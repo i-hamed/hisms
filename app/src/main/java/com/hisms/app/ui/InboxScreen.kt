@@ -1,8 +1,21 @@
 package com.hisms.app.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,11 +26,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
@@ -51,6 +70,17 @@ import com.hisms.app.data.phoneKey
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun filterColor(filter: InboxFilter): Color = when (filter) {
+    InboxFilter.ALL -> Color(0xFF1E6BFF)
+    InboxFilter.UNREAD -> Color(0xFFEF4444)
+    InboxFilter.OTP -> Color(0xFF8B5CF6)
+    InboxFilter.PERSONAL -> Color(0xFF10B981)
+    InboxFilter.BANK -> Color(0xFF3B82F6)
+    InboxFilter.OFFERS -> Color(0xFFEC4899)
+    InboxFilter.OTHER -> Color(0xFF64748B)
+    InboxFilter.ARCHIVED -> Color(0xFFF59E0B)
+}
 
 enum class InboxFilter(val label: String) {
     ALL("همه"),
@@ -88,18 +118,29 @@ fun InboxScreen(
     conversations: List<Conversation>,
     contacts: Map<String, String>,
     photos: Map<String, String> = emptyMap(),
+    listState: LazyListState = rememberLazyListState(),
+    showChips: Boolean = true,
     archivedIds: Set<Long>,
     pinnedIds: Set<Long>,
     selected: Set<Long>,
     initialFilter: InboxFilter = InboxFilter.ALL,
+    chipOn: (String) -> Boolean = { true },
+    chipOrder: List<String> = emptyList(),
+    onChipOrderChange: (List<String>) -> Unit = {},
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
     onOpenArchive: () -> Unit,
+    onOpenBlocked: () -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenSettings: () -> Unit,
     onCopyCode: (String) -> Unit,
     onShareCode: (String) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
+    var chipOrderState by remember {
+        mutableStateOf((chipOrder + InboxFilter.entries.map { it.name }).distinct())
+    }
     val timeFormat = remember { SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()) }
 
     val named = remember(conversations, contacts) {
@@ -132,7 +173,7 @@ fun InboxScreen(
             val matchesFilter = when (filter) {
                 InboxFilter.ALL, InboxFilter.OTP, InboxFilter.ARCHIVED -> true
                 InboxFilter.UNREAD -> conv.unreadCount > 0
-                InboxFilter.PERSONAL -> conv.category == MessageCategory.PERSONAL
+                InboxFilter.PERSONAL -> conv.category == MessageCategory.PERSONAL || contacts.containsKey(phoneKey(conv.address))
                 InboxFilter.BANK -> conv.category == MessageCategory.BANK
                 InboxFilter.OFFERS -> conv.category == MessageCategory.OFFERS
                 InboxFilter.OTHER -> conv.category == MessageCategory.OTHER
@@ -194,8 +235,39 @@ fun InboxScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
             )
             Spacer(Modifier.width(4.dp))
-            IconButton(onClick = onOpenArchive) {
-                Icon(Icons.Filled.Archive, contentDescription = "بایگانی")
+            var menuOpen by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(28.dp)) {
+                        DropdownMenuItem(
+                            text = { Text("بایگانی") },
+                            leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenArchive() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("مسدودها") },
+                            leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenBlocked() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("سطل زباله") },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenTrash() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("تنظیمات") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenSettings() }
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -232,7 +304,7 @@ fun InboxScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        timeFormat.format(Date(msg.timestamp)),
+                                        formatDateSmart(msg.timestamp),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -249,15 +321,44 @@ fun InboxScreen(
                 }
             }
         } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) {
-                items(InboxFilter.entries) { f ->
-                    FilterChip(
-                        selected = f == filter,
-                        onClick = { filter = f },
-                        label = { Text(f.label) }
+            if (showChips) {
+                var editingChips by remember { mutableStateOf(false) }
+                val visibleFilters = chipOrderState
+                    .map { InboxFilter.valueOf(it) }
+                    .filter { it == InboxFilter.ALL || chipOn(it.name) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 8.dp)
+                    ) {
+                        items(visibleFilters) { f ->
+                            FilterChip(
+                                selected = f == filter,
+                                onClick = { filter = f },
+                                shape = RoundedCornerShape(50),
+                                label = { Text(f.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = filterColor(f).copy(alpha = 0.12f),
+                                    labelColor = filterColor(f),
+                                    selectedContainerColor = filterColor(f),
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                    IconButton(onClick = { editingChips = true }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "ویرایش نوار دسته‌ها")
+                    }
+                }
+                if (editingChips) {
+                    ChipOrderDialog(
+                        order = chipOrderState,
+                        onChange = {
+                            chipOrderState = it
+                            onChipOrderChange(it)
+                        },
+                        onDismiss = { editingChips = false }
                     )
                 }
             }
@@ -287,7 +388,7 @@ fun InboxScreen(
             } else if (visible.isEmpty()) {
                 EmptyState("پیامی برای نمایش نیست")
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
+                LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 120.dp)) {
                     items(visible, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
                         ConversationRow(
@@ -311,4 +412,34 @@ fun InboxScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ChipOrderDialog(order: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("تمام") } },
+        title = { Text("ترتیب دسته‌ها") },
+        text = {
+            Column {
+                order.forEachIndexed { i, name ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(InboxFilter.valueOf(name).label, modifier = Modifier.weight(1f))
+                        IconButton(
+                            enabled = i > 0,
+                            onClick = { onChange(order.toMutableList().also { java.util.Collections.swap(it, i, i - 1) }) }
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "بالا")
+                        }
+                        IconButton(
+                            enabled = i < order.lastIndex,
+                            onClick = { onChange(order.toMutableList().also { java.util.Collections.swap(it, i, i + 1) }) }
+                        ) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "پایین")
+                        }
+                    }
+                }
+            }
+        }
+    )
 }

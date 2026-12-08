@@ -1,5 +1,6 @@
 package com.hisms.app
 
+import com.hisms.app.ui.NewMessageBubble
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -7,7 +8,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.widget.Toast
@@ -54,7 +59,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,9 +84,13 @@ import com.hisms.app.data.ContactEntry
 import com.hisms.app.data.ContactsResolver
 import com.hisms.app.data.SmsMessage
 import com.hisms.app.data.SmsRepository
+import com.hisms.app.data.TrashStore
+import com.hisms.app.ui.BlockedScreen
+import com.hisms.app.ui.TrashScreen
 import com.hisms.app.data.backupKey
 import com.hisms.app.data.contactLookupUri
 import com.hisms.app.data.contactName
+import com.hisms.app.data.hasWhatsAppProfile
 import com.hisms.app.data.phoneKey
 import com.hisms.app.sms.DefaultSmsHelper
 import com.hisms.app.sms.Notifications
@@ -92,7 +103,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hisms.app.ui.AppBackground
-import com.hisms.app.ui.BrandGradient
+import com.hisms.app.ui.brandGradient
 import com.hisms.app.ui.Blue
 import com.hisms.app.ui.ContactsScreen
 import com.hisms.app.ui.HismsTheme
@@ -122,6 +133,8 @@ private sealed interface Route {
     data object Archived : Route
     data object Contacts : Route
     data object Settings : Route
+    data object Blocked : Route
+    data object Trash : Route
     data class Thread(val id: Long) : Route
     data class Compose(val address: String) : Route
     data class Profile(val address: String, val threadId: Long?) : Route
@@ -134,7 +147,7 @@ private fun smsPermissions(): Array<String> = arrayOf(
 )
 
 private fun allPermissions(): Array<String> {
-    val list = mutableListOf(*smsPermissions(), Manifest.permission.READ_CONTACTS)
+    val list = mutableListOf(*smsPermissions(), Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         list.add(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -182,6 +195,8 @@ private fun AppRoot() {
     val settings = remember { AppSettings(context) }
     var themeMode by remember { mutableStateOf(settings.themeMode) }
     var fontScale by remember { mutableStateOf(settings.fontScale) }
+    var accent by remember { mutableStateOf(settings.accentKey) }
+    var font by remember { mutableStateOf(settings.fontKey) }
     val dark = when (themeMode) {
         "dark" -> true
         "light" -> false
@@ -200,11 +215,18 @@ private fun AppRoot() {
         onDispose {}
     }
 
-    HismsTheme(mode = themeMode, fontScale = fontScale) {
+    HismsTheme(
+        mode = themeMode,
+        fontScale = fontScale,
+        accentKey = accent,
+        fontKey = font
+    ) {
         AppContent(
             settings = settings,
             onThemeChange = { themeMode = it },
-            onFontScaleChange = { fontScale = it }
+            onFontScaleChange = { fontScale = it },
+            onAccentChange = { accent = it },
+            onFontChange = { font = it }
         )
     }
 }
@@ -213,7 +235,9 @@ private fun AppRoot() {
 private fun AppContent(
     settings: AppSettings,
     onThemeChange: (String) -> Unit,
-    onFontScaleChange: (Float) -> Unit
+    onFontScaleChange: (Float) -> Unit,
+    onAccentChange: (String) -> Unit,
+    onFontChange: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -234,9 +258,39 @@ private fun AppContent(
     var pinnedIds by remember { mutableStateOf(settings.pinnedThreads()) }
     var pinnedMsgIds by remember { mutableStateOf(settings.pinnedMessages()) }
     var blockedKeys by remember { mutableStateOf(settings.blockedKeys()) }
+    var mutedKeys by remember { mutableStateOf(settings.mutedKeys()) }
     var selectedConvs by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDeleteIds by remember { mutableStateOf<Set<Long>?>(null) }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
+    var threadZoom by rememberSaveable { mutableFloatStateOf(1f) }
+    val trash = remember { TrashStore(context) }
+    var trashItems by remember { mutableStateOf(trash.load()) }
+    val restoreFromTrash: (Set<Long>) -> Unit = { ids ->
+        val items = trashItems.filter { it.id in ids }
+        trash.remove(ids)
+        trashItems = trash.load()
+        scope.launch {
+            withContext(Dispatchers.IO) { repo.restoreMessages(items) }
+            refreshTick++
+        }
+    }
+    LaunchedEffect(Unit) {
+        trash.purgeOld()
+        trashItems = trash.load()
+    }
+    // New messages appear in the list straight away, without leaving and re-entering the app.
+    DisposableEffect(permissionsGranted) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                refreshTick++
+            }
+        }
+        if (permissionsGranted) {
+            context.contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+        }
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    val inboxListState = rememberLazyListState()
 
     LaunchedEffect(route) {
         selectedConvs = emptySet()
@@ -366,10 +420,14 @@ private fun AppContent(
                                 conversations = conversations,
                                 contacts = contacts,
                                 photos = contactPhotos,
+                                listState = inboxListState,
                                 archivedIds = archivedIds,
                                 pinnedIds = pinnedIds,
                                 selected = selectedConvs,
                                 initialFilter = if (current == Route.Archived) InboxFilter.ARCHIVED else InboxFilter.ALL,
+                                chipOn = { settings.chipEnabled(it) },
+                                chipOrder = settings.chipOrder(),
+                                onChipOrderChange = { settings.setChipOrder(it) },
                                 onSelectedChange = { selectedConvs = it },
                                 onOpenThread = { id ->
                                     route = Route.Thread(id)
@@ -381,6 +439,9 @@ private fun AppContent(
                                 onOpenArchive = {
                                     route = if (current == Route.Archived) Route.Inbox else Route.Archived
                                 },
+                                onOpenBlocked = { route = Route.Blocked },
+                                onOpenTrash = { route = Route.Trash },
+                                onOpenSettings = { route = Route.Settings },
                                 onCopyCode = { code -> copyToClipboard(context, code) },
                                 onShareCode = { code -> shareText(context, code) }
                             )
@@ -388,22 +449,13 @@ private fun AppContent(
                             Route.Contacts -> ContactsScreen(
                                 contacts = contactList,
                                 granted = contactsGranted,
-                                onOpen = { entry ->
-                                    val number = entry.numbers.first()
+                                onOpen = { entry, number ->
                                     val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(number) }
                                     route = if (conv != null) Route.Thread(conv.threadId) else Route.Compose(number)
                                 }
                             )
 
-                            Route.Settings -> SettingsScreen(
-                                settings = settings,
-                                onThemeChange = onThemeChange,
-                                fontScale = settings.fontScale,
-                                onFontScaleChange = { value ->
-                                    onFontScaleChange(value)
-                                },
-                                onBackup = { exportLauncher.launch("hisms-backup.json") },
-                                onRestore = { importLauncher.launch(arrayOf("*/*")) },
+                            Route.Blocked -> BlockedScreen(
                                 blocked = blockedKeys.sorted(),
                                 onUnblock = { number ->
                                     settings.setBlocked(number, false)
@@ -412,21 +464,63 @@ private fun AppContent(
                                 onBack = { route = Route.Inbox }
                             )
 
+                            Route.Trash -> TrashScreen(
+                                items = trashItems,
+                                contacts = contacts,
+                                onRestore = restoreFromTrash,
+                                onDeleteForever = { ids ->
+                                    trash.remove(ids)
+                                    trashItems = trash.load()
+                                },
+                                onEmpty = {
+                                    trash.clear()
+                                    trashItems = trash.load()
+                                },
+                                onBack = { route = Route.Inbox }
+                            )
+
+                            Route.Settings -> SettingsScreen(
+                                settings = settings,
+                                onThemeChange = onThemeChange,
+                                fontScale = settings.fontScale,
+                                onFontScaleChange = onFontScaleChange,
+                                onAccentChange = onAccentChange,
+                                onFontChange = onFontChange,
+                                onBackup = { exportLauncher.launch("hisms-backup.json") },
+                                onRestore = { importLauncher.launch(arrayOf("*/*")) },
+                                blocked = blockedKeys.sorted(),
+                                onUnblock = { number ->
+                                    settings.setBlocked(number, false)
+                                    blockedKeys = settings.blockedKeys()
+                                },
+                                isDefault = isDefaultApp,
+                                onBack = { route = Route.Inbox }
+                            )
+
                             is Route.Profile -> {
                                 val name = contactName(contacts, current.address)
                                 val blockedNow = phoneKey(current.address) in blockedKeys
+                                val tid = current.threadId
                                 ProfileScreen(
                                     name = name,
                                     number = current.address,
+                                    photoUri = contactPhotos[phoneKey(current.address)],
                                     hasContact = contactLookupUri(context, current.address) != null,
-                                    showWhatsApp = isInstalled(context, "com.whatsapp"),
+                                    showWhatsApp = isInstalled(context, "com.whatsapp") && hasWhatsAppProfile(context, current.address),
                                     onWhatsApp = { openWhatsApp(context, current.address) },
                                     isBlocked = blockedNow,
+                                    threadId = tid,
+                                    pinned = tid != null && tid in pinnedIds,
+                                    archived = tid != null && tid in archivedIds,
+                                    muted = phoneKey(current.address) in mutedKeys,
                                     onBack = {
-                                        route = if (current.threadId != null) Route.Thread(current.threadId) else Route.Inbox
+                                        route = if (tid != null) Route.Thread(tid) else Route.Inbox
                                     },
                                     onCall = {
                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", current.address, null)))
+                                    },
+                                    onMessage = {
+                                        route = if (tid != null) Route.Thread(tid) else Route.Compose(current.address)
                                     },
                                     onViewOrAddContact = {
                                         val uri = contactLookupUri(context, current.address)
@@ -447,6 +541,36 @@ private fun AppContent(
                                             if (blockedNow) "رفع مسدودی شد" else "مسدود شد",
                                             Toast.LENGTH_SHORT
                                         ).show()
+                                    },
+                                    onTogglePin = {
+                                        if (tid != null) {
+                                            settings.setPinned(tid, tid !in pinnedIds)
+                                            pinnedIds = settings.pinnedThreads()
+                                        }
+                                    },
+                                    onToggleArchive = {
+                                        if (tid != null) {
+                                            settings.setArchived(tid, tid !in archivedIds)
+                                            archivedIds = settings.archivedThreads()
+                                        }
+                                    },
+                                    onToggleMute = {
+                                        settings.setMuted(current.address, phoneKey(current.address) !in mutedKeys)
+                                        mutedKeys = settings.mutedKeys()
+                                    },
+                                    onCopyNumber = {
+                                        copyToClipboard(context, current.address)
+                                    },
+                                    onDeleteConversation = {
+                                        if (tid != null) {
+                                            trash.add(messages.filter { it.threadId == tid })
+                                            trashItems = trash.load()
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) { repo.deleteThread(tid) }
+                                                route = Route.Inbox
+                                                refreshTick++
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -466,8 +590,11 @@ private fun AppContent(
 
                                 ThreadScreen(
                                     title = address?.let { contactName(contacts, it) } ?: "گفتگو",
+                                    photoUri = address?.let { a -> contactList.firstOrNull { e -> e.numbers.any { phoneKey(it) == phoneKey(a) } }?.photoUri },
                                     messages = thread,
                                     pinnedMessageIds = pinnedMsgIds,
+                                    textScale = threadZoom,
+                                    onTextScaleChange = { threadZoom = it },
                                     canManage = threadId != null,
                                     isArchived = threadId != null && threadId in archivedIds,
                                     isBlocked = isBlocked,
@@ -493,19 +620,37 @@ private fun AppContent(
                                             ).show()
                                         }
                                     },
-                                    onSend = { text ->
+                                    onSend = { text, sub ->
                                         if (address != null) {
                                             scope.launch {
-                                                withContext(Dispatchers.IO) { repo.sendSms(address, text) }
+                                                val error = withContext(Dispatchers.IO) {
+                                                repo.sendSms(address, text, if (sub >= 0) sub else thread.lastOrNull { it.subId >= 0 }?.subId ?: -1)
+                                            }
+                                            if (error != null) {
+                                                Toast.makeText(context, "ارسال نشد: $error", Toast.LENGTH_LONG).show()
+                                            }
                                                 refreshTick++
                                             }
                                         }
                                     },
                                     onTogglePinMessages = { ids ->
-                                        ids.forEach { id -> settings.setPinnedMessage(id, id !in pinnedMsgIds) }
+                                        ids.forEach { id ->
+                                            if (id in pinnedMsgIds) {
+                                                settings.setPinnedMessage(id, false)
+                                                Toast.makeText(context, "پین برداشته شد", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                // Only one pinned message per conversation: the new one replaces the old.
+                                                messages.map { it.id }
+                                                    .filter { it in pinnedMsgIds }
+                                                    .forEach { settings.setPinnedMessage(it, false) }
+                                                settings.setPinnedMessage(id, true)
+                                            }
+                                        }
                                         pinnedMsgIds = settings.pinnedMessages()
                                     },
                                     onDeleteMessages = { ids ->
+                                        trash.add(messages.filter { it.id in ids })
+                                        trashItems = trash.load()
                                         scope.launch {
                                             withContext(Dispatchers.IO) { repo.deleteMessages(ids) }
                                             refreshTick++
@@ -569,17 +714,12 @@ private fun AppContent(
                             },
                             onDelete = { confirmDeleteIds = selectedConvs }
                         )
-                    } else if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
-                        val selectedTab = when (route) {
-                            Route.Inbox, Route.Archived -> 0
-                            Route.Contacts -> 1
-                            Route.Settings -> 2
-                            else -> -1
-                        }
-                        FloatingNav(
-                            selected = selectedTab,
-                            onSelect = { route = it },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                    } else if (route == Route.Inbox) {
+                        NewMessageBubble(
+                            onClick = { route = Route.Contacts },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 20.dp, bottom = 28.dp)
                         )
                     }
                 }
@@ -595,6 +735,8 @@ private fun AppContent(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteIds = null
+                    trash.add(messages.filter { it.threadId in ids })
+                    trashItems = trash.load()
                     scope.launch {
                         withContext(Dispatchers.IO) { ids.forEach { repo.deleteThread(it) } }
                         ids.forEach {
@@ -633,7 +775,6 @@ private fun FloatingNav(selected: Int, onSelect: (Route) -> Unit, modifier: Modi
         ) {
             PillTab(selected == 0, Icons.Filled.Email, "پیام‌ها") { onSelect(Route.Inbox) }
             PillTab(selected == 1, Icons.Filled.Contacts, "مخاطبین") { onSelect(Route.Contacts) }
-            PillTab(selected == 2, Icons.Filled.Settings, "تنظیمات") { onSelect(Route.Settings) }
         }
     }
 }
@@ -644,7 +785,7 @@ private fun PillTab(active: Boolean, icon: ImageVector, label: String, onClick: 
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(28.dp))
-            .then(if (active) Modifier.background(BrandGradient) else Modifier)
+            .then(if (active) Modifier.background(brandGradient()) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = if (active) 18.dp else 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
