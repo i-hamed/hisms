@@ -42,6 +42,13 @@ class AppSettings(context: Context) {
         get() = prefs.getString("accent", "ocean") ?: "ocean"
         set(value) { prefs.edit().putString("accent", value).apply() }
 
+    /** Whether a category chip is shown (ALL is always shown). */
+    fun chipEnabled(name: String): Boolean = prefs.getBoolean("chip_$name", true)
+
+    fun setChipEnabled(name: String, on: Boolean) {
+        prefs.edit().putBoolean("chip_$name", on).apply()
+    }
+
     /** Whether the category chips show above the conversation list. */
     var showCategoryChips: Boolean
         get() = prefs.getBoolean("show_chips", true)

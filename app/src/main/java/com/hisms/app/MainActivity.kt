@@ -1,5 +1,6 @@
 package com.hisms.app
 
+import com.hisms.app.ui.NewMessageBubble
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -424,6 +425,7 @@ private fun AppContent(
                                 pinnedIds = pinnedIds,
                                 selected = selectedConvs,
                                 initialFilter = if (current == Route.Archived) InboxFilter.ARCHIVED else InboxFilter.ALL,
+                                chipOn = { settings.chipEnabled(it) },
                                 onSelectedChange = { selectedConvs = it },
                                 onOpenThread = { id ->
                                     route = Route.Thread(id)
@@ -445,8 +447,7 @@ private fun AppContent(
                             Route.Contacts -> ContactsScreen(
                                 contacts = contactList,
                                 granted = contactsGranted,
-                                onOpen = { entry ->
-                                    val number = entry.numbers.first()
+                                onOpen = { entry, number ->
                                     val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(number) }
                                     route = if (conv != null) Route.Thread(conv.threadId) else Route.Compose(number)
                                 }
@@ -587,6 +588,7 @@ private fun AppContent(
 
                                 ThreadScreen(
                                     title = address?.let { contactName(contacts, it) } ?: "گفتگو",
+                                    photoUri = address?.let { a -> contactList.firstOrNull { e -> e.numbers.any { phoneKey(it) == phoneKey(a) } }?.photoUri },
                                     messages = thread,
                                     pinnedMessageIds = pinnedMsgIds,
                                     textScale = threadZoom,
@@ -616,11 +618,11 @@ private fun AppContent(
                                             ).show()
                                         }
                                     },
-                                    onSend = { text ->
+                                    onSend = { text, sub ->
                                         if (address != null) {
                                             scope.launch {
                                                 val error = withContext(Dispatchers.IO) {
-                                                repo.sendSms(address, text, thread.lastOrNull { it.subId >= 0 }?.subId ?: -1)
+                                                repo.sendSms(address, text, if (sub >= 0) sub else thread.lastOrNull { it.subId >= 0 }?.subId ?: -1)
                                             }
                                             if (error != null) {
                                                 Toast.makeText(context, "ارسال نشد: $error", Toast.LENGTH_LONG).show()
@@ -710,17 +712,12 @@ private fun AppContent(
                             },
                             onDelete = { confirmDeleteIds = selectedConvs }
                         )
-                    } else if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
-                        val selectedTab = when (route) {
-                            Route.Inbox -> 0
-                            Route.Contacts -> 1
-                            Route.Settings -> 2
-                            else -> -1
-                        }
-                        FloatingNav(
-                            selected = selectedTab,
-                            onSelect = { route = it },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                    } else if (route == Route.Inbox) {
+                        NewMessageBubble(
+                            onClick = { route = Route.Contacts },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 20.dp, bottom = 28.dp)
                         )
                     }
                 }

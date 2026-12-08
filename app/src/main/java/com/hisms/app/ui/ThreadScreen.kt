@@ -1,5 +1,8 @@
 package com.hisms.app.ui
 
+import android.telephony.SubscriptionManager
+import android.content.Context
+import androidx.compose.ui.draw.shadow
 import java.util.Calendar
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -90,6 +93,7 @@ fun smsCounter(text: String): String {
 @Composable
 fun ThreadScreen(
     title: String,
+    photoUri: String?,
     messages: List<SmsMessage>,
     pinnedMessageIds: Set<Long>,
     textScale: Float,
@@ -101,7 +105,7 @@ fun ThreadScreen(
     onOpenProfile: () -> Unit,
     onToggleArchive: () -> Unit,
     onToggleBlock: () -> Unit,
-    onSend: (String) -> Unit,
+    onSend: (String, Int) -> Unit,
     onTogglePinMessages: (Set<Long>) -> Unit,
     onDeleteMessages: (Set<Long>) -> Unit
 ) {
@@ -140,6 +144,9 @@ fun ThreadScreen(
     }
     val counterSlot: @Composable () -> Unit = { Text(smsCounter(draft)) }
     val selecting = selection.isNotEmpty()
+    val sims = remember { activeSims(context) }
+    var simSub by rememberSaveable { mutableStateOf(-1) }
+    val chosenSim = if (simSub in sims) simSub else (sims.firstOrNull() ?: -1)
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!selecting) {
@@ -152,7 +159,7 @@ fun ThreadScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "بازگشت")
                 }
-                Avatar(title, categoryColor(MessageCategory.PERSONAL), sizeDp = 36)
+                ContactAvatar(title, photoUri, sizeDp = 36)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     title,
@@ -335,9 +342,25 @@ fun ThreadScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .shadow(6.dp, RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (sims.size > 1) {
+                    val index = sims.indexOf(chosenSim)
+                    Text(
+                        "سیم ${index + 1}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                            .clickable { simSub = sims[(index + 1) % sims.size] }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
@@ -350,7 +373,7 @@ fun ThreadScreen(
                 IconButton(onClick = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
-                        onSend(text)
+                        onSend(text, chosenSim)
                         draft = ""
                     }
                 }) {
@@ -457,4 +480,14 @@ private fun DayChip(label: String) {
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
+}
+
+/** Subscription ids of the active SIMs (empty when the permission is missing). */
+private fun activeSims(context: Context): List<Int> = try {
+    context.getSystemService(SubscriptionManager::class.java)
+        ?.activeSubscriptionInfoList
+        ?.map { it.subscriptionId }
+        .orEmpty()
+} catch (e: SecurityException) {
+    emptyList()
 }

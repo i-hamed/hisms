@@ -138,6 +138,7 @@ class SmsRepository(private val context: Context) {
                 put(Telephony.Sms.DATE, now)
                 put(Telephony.Sms.READ, 1)
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
             }
             // Store first so the message appears in the thread immediately.
             val uri: Uri = context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, values)
@@ -145,7 +146,15 @@ class SmsRepository(private val context: Context) {
             val id = ContentUris.parseId(uri)
 
             // Always use the default SIM (simple and reliable).
-            val manager = smsManager()
+            val manager = if (subId >= 0) {
+                try {
+                    SmsManager.getSmsManagerForSubscriptionId(subId)
+                } catch (e: SecurityException) {
+                    smsManager()
+                }
+            } else {
+                smsManager()
+            }
             val parts = manager.divideMessage(body)
             val wantReport = AppSettings(context).deliveryReports
 

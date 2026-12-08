@@ -1,5 +1,12 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +119,7 @@ fun InboxScreen(
     pinnedIds: Set<Long>,
     selected: Set<Long>,
     initialFilter: InboxFilter = InboxFilter.ALL,
+    chipOn: (String) -> Boolean = { true },
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
     onOpenArchive: () -> Unit,
@@ -155,7 +163,7 @@ fun InboxScreen(
             val matchesFilter = when (filter) {
                 InboxFilter.ALL, InboxFilter.OTP, InboxFilter.ARCHIVED -> true
                 InboxFilter.UNREAD -> conv.unreadCount > 0
-                InboxFilter.PERSONAL -> conv.category == MessageCategory.PERSONAL
+                InboxFilter.PERSONAL -> conv.category == MessageCategory.PERSONAL || contacts.containsKey(phoneKey(conv.address))
                 InboxFilter.BANK -> conv.category == MessageCategory.BANK
                 InboxFilter.OFFERS -> conv.category == MessageCategory.OFFERS
                 InboxFilter.OTHER -> conv.category == MessageCategory.OTHER
@@ -222,11 +230,33 @@ fun InboxScreen(
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(28.dp)) {
-                    DropdownMenuItem(text = { Text("بایگانی") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenArchive() })
-                    DropdownMenuItem(text = { Text("مسدودها") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenBlocked() })
-                    DropdownMenuItem(text = { Text("سطل زباله") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenTrash() })
-                    DropdownMenuItem(text = { Text("تنظیمات") }, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp), onClick = { menuOpen = false; onOpenSettings() })
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(28.dp)) {
+                        DropdownMenuItem(
+                            text = { Text("بایگانی") },
+                            leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenArchive() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("مسدودها") },
+                            leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenBlocked() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("سطل زباله") },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenTrash() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("تنظیمات") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                            onClick = { menuOpen = false; onOpenSettings() }
+                        )
+                    }
                 }
             }
         }
@@ -285,7 +315,7 @@ fun InboxScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
-                items(InboxFilter.entries) { f ->
+                items(InboxFilter.entries.filter { it == InboxFilter.ALL || chipOn(it.name) }) { f ->
                     FilterChip(
                         selected = f == filter,
                         onClick = { filter = f },

@@ -214,6 +214,15 @@ fun SettingsScreen(
                     }
                 }
 
+                SectionLabel("دسته‌هایی که در نوار نشان داده شوند")
+                SettingsCard {
+                    InboxFilter.entries.filter { it != InboxFilter.ALL }.forEach { f ->
+                        SwitchRow(Icons.Filled.FilterList, Color(0xFF3B82F6), f.label, settings.chipEnabled(f.name)) {
+                            settings.setChipEnabled(f.name, it)
+                        }
+                    }
+                }
+
                 SectionLabel("اندازه‌ی متن: ${(fontScale * 100).toInt()}٪")
                 SettingsCard {
                     var size by remember { mutableStateOf(fontScale) }

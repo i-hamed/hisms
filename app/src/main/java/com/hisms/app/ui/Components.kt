@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -396,5 +398,20 @@ fun SelectMark(sizeDp: Int = 44) {
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
+    }
+}
+
+
+/** Floating round button for a new message: opens the contact list. */
+@Composable
+fun NewMessageBubble(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = Color.White,
+        shape = CircleShape
+    ) {
+        Icon(Icons.Filled.Edit, contentDescription = "پیام جدید")
     }
 }
