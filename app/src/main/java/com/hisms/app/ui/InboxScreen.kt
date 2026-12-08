@@ -206,6 +206,7 @@ fun InboxScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 80 }
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(collapsed) {
         if (collapsed && query.isBlank()) searchOpen = false
     }
@@ -278,7 +279,6 @@ fun InboxScreen(
                 }
             }
             Spacer(Modifier.width(4.dp))
-            var menuOpen by remember { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "بیشتر")
