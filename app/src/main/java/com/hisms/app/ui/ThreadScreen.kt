@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import java.util.Calendar
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -122,6 +123,18 @@ fun ThreadScreen(
     BackHandler(enabled = selection.isNotEmpty()) { selection = emptySet() }
 
     val ordered = remember(messages) { messages.sortedByDescending { it.timestamp } }
+    // Messages with a day label placed after the oldest message of each day (list is reversed).
+    val rows = remember(ordered) {
+        val out = mutableListOf<Any>()
+        ordered.forEachIndexed { i, m ->
+            out.add(m)
+            val next = ordered.getOrNull(i + 1)
+            if (next == null || dayKey(next.timestamp) != dayKey(m.timestamp)) {
+                out.add(DayMark(dayKey(m.timestamp), dayLabel(m.timestamp)))
+            }
+        }
+        out
+    }
     val pinned = remember(messages, pinnedMessageIds) {
         messages.filter { it.id in pinnedMessageIds }.maxByOrNull { it.timestamp }
     }
@@ -189,7 +202,7 @@ fun ThreadScreen(
             Card(
                 onClick = {
                     flashId = p.id
-                    val index = ordered.indexOfFirst { it.id == p.id }
+                    val index = rows.indexOfFirst { it is SmsMessage && it.id == p.id }
                     if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
                 },
                 modifier = Modifier
@@ -240,7 +253,12 @@ fun ThreadScreen(
             reverseLayout = true,
             contentPadding = PaddingValues(vertical = 8.dp)
         ) {
-            items(ordered, key = { it.id }) { msg ->
+            items(rows, key = { if (it is SmsMessage) it.id else (it as DayMark).key }) { row ->
+                if (row is DayMark) {
+                    DayChip(row.label)
+                    return@items
+                }
+                val msg = row as SmsMessage
                 val isSelected = msg.id in selection
                 val isPinnedMsg = msg.id in pinnedMessageIds
                 val otpCode = if (msg.category == MessageCategory.OTP) Categorizer.extractOtp(msg.body) else null
@@ -399,6 +417,44 @@ fun ThreadScreen(
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("انصراف") }
             }
+        )
+    }
+}
+
+
+private data class DayMark(val key: String, val label: String)
+
+private fun dayKey(timestamp: Long): String {
+    val c = Calendar.getInstance().apply { timeInMillis = timestamp }
+    return "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}"
+}
+
+private fun dayLabel(timestamp: Long): String {
+    val now = Calendar.getInstance()
+    val c = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val today = now.get(Calendar.YEAR) == c.get(Calendar.YEAR) &&
+        now.get(Calendar.DAY_OF_YEAR) == c.get(Calendar.DAY_OF_YEAR)
+    return if (today) "امروز" else formatDateSmart(timestamp)
+}
+
+@Composable
+private fun DayChip(label: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .background(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape(12.dp)
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
