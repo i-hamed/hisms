@@ -202,7 +202,8 @@ fun SettingsScreen(
                             "default" to "پیش‌فرض",
                             "condensed" to "فشرده",
                             "light" to "نازک",
-                            "medium" to "متوسط"
+                            "medium" to "متوسط",
+                            "vazirmatn" to "وزیرمتن"
                         ).forEach { (key, label) ->
                             FontTile(label, key, systemFontFamily(key), font == key) {
                                 font = key

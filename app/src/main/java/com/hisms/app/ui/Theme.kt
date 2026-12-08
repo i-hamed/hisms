@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,10 @@ fun systemFontFamily(key: String): FontFamily = when (key) {
     "condensed" -> FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
     "light" -> FontFamily(Typeface.create("sans-serif-light", Typeface.NORMAL))
     "medium" -> FontFamily(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+    "vazirmatn" -> FontFamily(
+        Font(com.hisms.app.R.font.vazirmatn_regular, FontWeight.Normal),
+        Font(com.hisms.app.R.font.vazirmatn_bold, FontWeight.Bold)
+    )
     else -> FontFamily.Default
 }
 
