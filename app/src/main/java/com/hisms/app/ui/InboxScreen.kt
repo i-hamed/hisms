@@ -264,7 +264,7 @@ fun InboxScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        timeFormat.format(Date(msg.timestamp)),
+                                        formatDateSmart(msg.timestamp),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

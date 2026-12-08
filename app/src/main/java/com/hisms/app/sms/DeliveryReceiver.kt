@@ -34,6 +34,5 @@ class DeliveryReceiver : BroadcastReceiver() {
             ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id),
             values, null, null
         )
-        android.widget.Toast.makeText(context, "گزارش تحویل رسید (وضعیت $status)", android.widget.Toast.LENGTH_SHORT).show()
     }
 }

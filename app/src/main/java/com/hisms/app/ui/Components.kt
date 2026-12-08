@@ -53,11 +53,80 @@ import com.hisms.app.data.Conversation
 import com.hisms.app.data.MessageCategory
 import com.hisms.app.data.SmsMessage
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 fun formatTime(timestamp: Long): String =
     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
+
+private fun toPersianDigits(text: String): String =
+    text.map { c -> if (c in '0'..'9') '۰' + (c - '0') else c }.joinToString("")
+
+/** Gregorian to Jalali (Persian solar) date. Returns (year, month, day). */
+fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
+    val gdm = intArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    val gy2 = if (gm > 2) gy + 1 else gy
+    var days = 355666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400 + gd + gdm[gm - 1]
+    var jy = -1595 + 33 * (days / 12053)
+    days %= 12053
+    jy += 4 * (days / 1461)
+    days %= 1461
+    if (days > 365) {
+        jy += (days - 1) / 365
+        days = (days - 1) % 365
+    }
+    val jm: Int
+    val jd: Int
+    if (days < 186) {
+        jm = 1 + days / 31
+        jd = 1 + days % 31
+    } else {
+        jm = 7 + (days - 186) / 30
+        jd = 1 + (days - 186) % 30
+    }
+    return Triple(jy, jm, jd)
+}
+
+private val persianMonths = listOf(
+    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+)
+
+// Calendar.DAY_OF_WEEK: 1 = Sunday ... 7 = Saturday
+private val persianWeekdays = listOf("یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه")
+
+/** Time for today, "دیروز" for yesterday, weekday name within a week, then Persian date. */
+fun formatDateSmart(timestamp: Long): String {
+    val now = Calendar.getInstance()
+    val then = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+        now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+    if (sameDay) return formatTime(timestamp)
+
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
+    val wasYesterday = yesterday.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+        yesterday.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+    if (wasYesterday) return "دیروز"
+
+    val daysAgo = (now.timeInMillis - timestamp) / 86_400_000L
+    if (daysAgo in 0..6) return persianWeekdays[then.get(Calendar.DAY_OF_WEEK) - 1]
+
+    val (jy, jm, jd) = gregorianToJalali(
+        then.get(Calendar.YEAR),
+        then.get(Calendar.MONTH) + 1,
+        then.get(Calendar.DAY_OF_MONTH)
+    )
+    return toPersianDigits("$jd ${persianMonths[jm - 1]} $jy")
+}
+
+/** True when the text is only emoji or symbols (no letters, digits or spaces). */
+fun isEmojiOnly(text: String): Boolean {
+    val t = text.trim()
+    if (t.isEmpty() || t.codePointCount(0, t.length) > 6) return false
+    // Emoji and symbols sit above U+2000; Persian/Latin letters and digits sit below it.
+    return t.codePoints().allMatch { cp -> cp >= 0x2000 }
+}
 
 @Composable
 fun AppBackground(content: @Composable () -> Unit) {
@@ -148,7 +217,7 @@ fun ConversationRow(
                 )
             }
             Text(
-                formatTime(conversation.lastTimestamp),
+                formatDateSmart(conversation.lastTimestamp),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -275,8 +344,8 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f) {
                 Text(
                     linkifiedBody(message.body, context, if (outgoing) Color.White else Blue),
                     color = textColor,
-                    fontSize = (16f * scale).sp,
-                    lineHeight = (24f * scale).sp
+                    fontSize = if (isEmojiOnly(message.body)) (40f * scale).sp else (16f * scale).sp,
+                    lineHeight = if (isEmojiOnly(message.body)) (48f * scale).sp else (24f * scale).sp
                 )
             }
             if (outgoing) {

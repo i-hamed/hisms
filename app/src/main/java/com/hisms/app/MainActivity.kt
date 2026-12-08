@@ -630,7 +630,18 @@ private fun AppContent(
                                         }
                                     },
                                     onTogglePinMessages = { ids ->
-                                        ids.forEach { id -> settings.setPinnedMessage(id, id !in pinnedMsgIds) }
+                                        ids.forEach { id ->
+                                            if (id in pinnedMsgIds) {
+                                                settings.setPinnedMessage(id, false)
+                                                Toast.makeText(context, "پین برداشته شد", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                // Only one pinned message per conversation: the new one replaces the old.
+                                                messages.map { it.id }
+                                                    .filter { it in pinnedMsgIds }
+                                                    .forEach { settings.setPinnedMessage(it, false) }
+                                                settings.setPinnedMessage(id, true)
+                                            }
+                                        }
                                         pinnedMsgIds = settings.pinnedMessages()
                                     },
                                     onDeleteMessages = { ids ->

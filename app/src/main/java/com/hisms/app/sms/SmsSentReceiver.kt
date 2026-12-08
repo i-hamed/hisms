@@ -14,7 +14,6 @@ class SmsSentReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra(EXTRA_ID, -1L)
         val sub = intent.getIntExtra(EXTRA_SUB, -1)
         if (resultCode == Activity.RESULT_OK) {
-            Toast.makeText(context, "ارسال شد (شناسه‌ی سیم: $sub)", Toast.LENGTH_SHORT).show()
             return
         }
         if (id >= 0) {
