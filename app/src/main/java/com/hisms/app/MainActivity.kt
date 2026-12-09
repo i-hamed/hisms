@@ -1,5 +1,7 @@
 package com.hisms.app
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.activity.compose.PredictiveBackHandler
 import com.hisms.app.ui.NewMessageBubble
 import android.Manifest
 import android.content.ClipData
@@ -388,8 +390,16 @@ private fun AppContent(
         repo.buildConversations(messages).filter { phoneKey(it.address) !in blockedKeys }
     }
 
-    BackHandler(enabled = route != Route.Inbox) {
-        route = Route.Inbox
+    var backProgress by remember { mutableStateOf(0f) }
+    PredictiveBackHandler(enabled = route != Route.Inbox) { progress ->
+        try {
+            progress.collect { event -> backProgress = event.progress }
+            route = Route.Inbox
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // The gesture was cancelled: the screen simply returns to its place.
+        } finally {
+            backProgress = 0f
+        }
     }
     // Back leaves selection mode first, instead of closing the app.
     BackHandler(enabled = selectedConvs.isNotEmpty()) {
@@ -411,7 +421,15 @@ private fun AppContent(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
                         targetState = route,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val p = backProgress
+                            val scale = 1f - 0.1f * p
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = -24.dp.toPx() * p
+                            clip = p > 0f
+                            shape = RoundedCornerShape((28f * p).dp)
+                        },
                         label = "screen"
                     ) { current ->
                         when (current) {
@@ -674,33 +692,6 @@ private fun AppContent(
                                 )
                             }
                         }
-                    }
-
-                    // Soft fade at the top and bottom edges, so the list disappears under the header and the bar.
-                    // Only on the list screens: the chat screen keeps its own input bar.
-                    if (route !is Route.Thread && route !is Route.Compose && route !is Route.Profile) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(36.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(MaterialTheme.colorScheme.background, Color.Transparent)
-                                    )
-                                )
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(110.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(Color.Transparent, MaterialTheme.colorScheme.background)
-                                    )
-                                )
-                        )
                     }
 
                     val inList = route == Route.Inbox || route == Route.Archived

@@ -1,5 +1,8 @@
 package com.hisms.app.ui
 
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Reply
+import androidx.compose.material.icons.filled.Schedule
 import android.content.Intent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Share
@@ -401,28 +404,52 @@ fun ThreadScreen(
         }
 
         if (!selecting) {
-            if (showPlus) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    AssistChip(
-                        onClick = {
-                            showPlus = false
-                            onOpenContacts()
-                        },
-                        label = { Text("مخاطبین") },
-                        leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) }
-                    )
-                }
-            }
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.95f))
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.Bottom
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
             ) {
-                IconButton(onClick = { showPlus = !showPlus }) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    minLines = 1,
+                    maxLines = 6,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        disabledBorderColor = Color.Transparent,
+                        errorBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged {
+                            inputFocused = it.isFocused
+                            if (it.isFocused) {
+                                showEmoji = false
+                                showPlus = false
+                            }
+                        },
+                    shape = RoundedCornerShape(24.dp),
+                    placeholder = { Text("پیام…") },
+                    supportingText = if (draft.isEmpty()) null else counterSlot
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                IconButton(onClick = {
+                    if (showPlus) {
+                        showPlus = false
+                    } else {
+                        showEmoji = false
+                        focusManager.clearFocus()
+                        showPlus = true
+                    }
+                }) {
                     Icon(Icons.Filled.Add, contentDescription = "بیشتر")
                 }
                 IconButton(onClick = {
@@ -461,30 +488,7 @@ fun ThreadScreen(
                         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "بستن کیبورد")
                     }
                 }
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    minLines = 3,
-                    maxLines = 6,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        disabledBorderColor = Color.Transparent,
-                        errorBorderColor = Color.Transparent,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged {
-                            inputFocused = it.isFocused
-                            if (it.isFocused) showEmoji = false
-                        },
-                    shape = RoundedCornerShape(24.dp),
-                    placeholder = { Text("پیام…") },
-                    supportingText = if (draft.isEmpty()) null else counterSlot
-                )
+                    Spacer(Modifier.weight(1f))
                 IconButton(onClick = {
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
@@ -498,6 +502,13 @@ fun ThreadScreen(
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+            }
+            if (showPlus) {
+                PlusPanel(onOpenContacts = {
+                    showPlus = false
+                    onOpenContacts()
+                })
             }
             if (showEmoji) {
                 EmojiPanel(recent = recent, onPick = { e -> draft += e; appSettings.addRecentEmoji(e); recent = appSettings.recentEmojis() })
@@ -857,5 +868,55 @@ private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     ) {
         Icon(icon, contentDescription = label)
         Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun PlusPanel(onOpenContacts: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 12.dp, vertical = 16.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            PlusAction(Icons.Filled.Person, "مخاطبین", enabled = true, onClick = onOpenContacts)
+            PlusAction(Icons.Filled.Schedule, "زمان‌بندی", enabled = false, onClick = {})
+            PlusAction(Icons.Filled.Reply, "پاسخ سریع", enabled = false, onClick = {})
+            PlusAction(Icons.Filled.Image, "تصویر", enabled = false, onClick = {})
+        }
+    }
+}
+
+@Composable
+private fun PlusAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(76.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (enabled) label else "$label (به‌زودی)",
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+        )
     }
 }
