@@ -1,6 +1,5 @@
 package com.hisms.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +31,11 @@ fun ContactsScreen(
     granted: Boolean,
     onOpen: (ContactEntry, String) -> Unit
 ) {
+    // Alphabetical groups, each with its letter as a heading.
+    val groups = contacts
+        .sortedBy { it.name.lowercase() }
+        .groupBy { it.name.firstOrNull()?.uppercaseChar()?.toString() ?: "#" }
+
     Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
         Text(
             "مخاطبین",
@@ -44,30 +48,41 @@ fun ContactsScreen(
             !granted -> EmptyState("برای دیدن مخاطبین، دسترسی به مخاطبین را بدهید")
             contacts.isEmpty() -> EmptyState("مخاطبی پیدا نشد")
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 120.dp)) {
-                items(contacts, key = { it.name + it.numbers.first() }) { c ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpen(c, c.numbers.first()) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ContactAvatar(c.name, c.photoUri, sizeDp = 44)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                c.numbers.forEach { number ->
-                                    Text(
-                                        number,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
-                                            .clickable { onOpen(c, number) }
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                groups.forEach { (letter, list) ->
+                    item(key = "header-$letter") {
+                        Text(
+                            letter,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+                        )
+                    }
+                    items(list, key = { it.name + it.numbers.first() }) { c ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpen(c, c.numbers.first()) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ContactAvatar(c.name, c.photoUri, sizeDp = 44)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    c.numbers.forEach { number ->
+                                        Text(
+                                            number,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                                                .clickable { onOpen(c, number) }
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

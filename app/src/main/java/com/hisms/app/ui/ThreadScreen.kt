@@ -464,6 +464,7 @@ fun ThreadScreen(
                     value = draft,
                     onValueChange = { draft = it },
                     minLines = 1,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = (16f * textScale).sp),
                     maxLines = 6,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color.Transparent,

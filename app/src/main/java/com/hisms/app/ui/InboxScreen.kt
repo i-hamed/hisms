@@ -293,8 +293,8 @@ fun InboxScreen(
             AnimatedVisibility(
                 visible = showField,
                 modifier = Modifier.weight(1f),
-                enter = fadeIn() + expandHorizontally(),
-                exit = fadeOut() + shrinkHorizontally()
+                enter = fadeIn(),
+                exit = fadeOut()
             ) {
                 OutlinedTextField(
                     value = query,
