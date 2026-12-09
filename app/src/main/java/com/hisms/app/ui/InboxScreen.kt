@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.AnimatedContent
 import kotlin.math.abs

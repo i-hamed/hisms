@@ -187,7 +187,6 @@ fun ThreadScreen(
         }
         out
     }
-    val scope = rememberCoroutineScope()
     val atBottom by remember {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60 }
     }
@@ -224,6 +223,7 @@ fun ThreadScreen(
     val chosenSim = if (simSub in sims) simSub else (sims.firstOrNull() ?: -1)
     var showEmoji by remember { mutableStateOf(false) }
     var showPlus by remember { mutableStateOf(false) }
+    var expandAndFocus by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val appSettings = remember { AppSettings(context) }
     var recent by remember { mutableStateOf(appSettings.recentEmojis()) }
@@ -427,6 +427,13 @@ fun ThreadScreen(
         }
 
         if (!selecting) {
+            val expanded = draft.isNotEmpty() || inputFocused || showPlus || showEmoji || expandAndFocus
+            LaunchedEffect(expandAndFocus) {
+                if (expandAndFocus) {
+                    focusRequester.requestFocus()
+                    expandAndFocus = false
+                }
+            }
             if (showDownBubble) {
                 Row(
                     modifier = Modifier
@@ -442,6 +449,7 @@ fun ThreadScreen(
                     }
                 }
             }
+            if (expanded) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -545,6 +553,41 @@ fun ThreadScreen(
                     )
                 }
             }
+            }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        showEmoji = false
+                        focusManager.clearFocus()
+                        showPlus = true
+                    }) {
+                        Icon(Icons.Filled.Add, contentDescription = "بیشتر")
+                    }
+                    IconButton(onClick = {
+                        focusManager.clearFocus()
+                        showEmoji = true
+                    }) {
+                        Text("🙂", fontSize = 22.sp)
+                    }
+                    Text(
+                        "پیام...",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { expandAndFocus = true }
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                    )
+                }
             }
             if (showPlus) {
                 PlusPanel(onOpenContacts = {
