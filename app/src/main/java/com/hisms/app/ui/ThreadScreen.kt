@@ -483,8 +483,7 @@ fun ThreadScreen(
                         },
                     shape = RoundedCornerShape(24.dp),
                     placeholder = { Text("پیام…") },
-                    supportingText = if (draft.isEmpty()) null else counterSlot,
-                    maxLines = 4
+                    supportingText = if (draft.isEmpty()) null else counterSlot
                 )
                 IconButton(onClick = {
                     val text = draft.trim()
