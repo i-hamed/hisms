@@ -118,8 +118,8 @@ fun HismsTheme(
             primary = pair.second,
             onPrimary = Color(0xFF002B6B),
             background = if (amoled) Color.Black else Color(0xFF0E1420),
-            surface = if (amoled) Color(0xFF0B0B0B) else Color(0xFF151C2B),
-            surfaceVariant = if (amoled) Color(0xFF1A1A1A) else Color(0xFF1F2A3D),
+            surface = if (amoled) Color(0xFF0B0B0B) else Color(0xFF1B2538),
+            surfaceVariant = if (amoled) Color(0xFF1A1A1A) else Color(0xFF2A3650),
             onSurface = Color(0xFFEAF0FA),
             onSurfaceVariant = Color(0xFFA6B1C5),
             onBackground = Color(0xFFEAF0FA)

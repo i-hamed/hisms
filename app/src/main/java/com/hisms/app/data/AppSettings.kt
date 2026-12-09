@@ -101,6 +101,15 @@ class AppSettings(context: Context) {
         prefs.edit().putFloat("scroll_friction", value).apply()
     }
 
+    /** Unsent text of a conversation, kept when leaving the chat. */
+    fun draft(key: String): String = prefs.getString("draft_$key", "").orEmpty()
+
+    fun setDraft(key: String, text: String) {
+        val edit = prefs.edit()
+        if (text.isEmpty()) edit.remove("draft_$key") else edit.putString("draft_$key", text)
+        edit.apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

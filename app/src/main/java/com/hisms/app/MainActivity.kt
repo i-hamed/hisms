@@ -651,6 +651,7 @@ private fun AppContent(
                                         }
                                     },
                                     scrollToId = pendingScrollId,
+                                    draftKey = threadId?.toString() ?: address.orEmpty(),
                                     onOpenContacts = { route = Route.Contacts },
                                     onScrolled = { pendingScrollId = null },
                                     onSend = { text, sub ->

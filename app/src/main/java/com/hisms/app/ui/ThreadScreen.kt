@@ -135,6 +135,7 @@ fun ThreadScreen(
     title: String,
     photoUri: String?,
     scrollToId: Long? = null,
+    draftKey: String = "",
     onOpenContacts: () -> Unit = {},
     onScrolled: () -> Unit = {},
     messages: List<SmsMessage>,
@@ -152,7 +153,9 @@ fun ThreadScreen(
     onTogglePinMessages: (Set<Long>) -> Unit,
     onDeleteMessages: (Set<Long>) -> Unit
 ) {
-    var draft by rememberSaveable { mutableStateOf("") }
+    val draftContext = LocalContext.current
+    var draft by remember(draftKey) { mutableStateOf(AppSettings(draftContext).draft(draftKey)) }
+    LaunchedEffect(draft, draftKey) { AppSettings(draftContext).setDraft(draftKey, draft) }
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var flashId by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(flashId) {
@@ -407,8 +410,12 @@ fun ThreadScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .shadow(4.dp, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 OutlinedTextField(
                     value = draft,
