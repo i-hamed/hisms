@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material.icons.filled.Schedule
@@ -185,6 +187,24 @@ fun ThreadScreen(
         }
         out
     }
+    val scope = rememberCoroutineScope()
+    val atBottom by remember {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60 }
+    }
+    var showDownBubble by remember { mutableStateOf(false) }
+    val newestId = ordered.firstOrNull()?.id
+    LaunchedEffect(newestId) {
+        if (newestId == null) return@LaunchedEffect
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60) {
+            listState.animateScrollToItem(0)
+        } else {
+            showDownBubble = true
+        }
+    }
+    LaunchedEffect(atBottom) {
+        if (atBottom) showDownBubble = false
+    }
+
     LaunchedEffect(scrollToId) {
         val id = scrollToId ?: return@LaunchedEffect
         val index = rows.indexOfFirst { it is SmsMessage && it.id == id }
@@ -407,6 +427,21 @@ fun ThreadScreen(
         }
 
         if (!selecting) {
+            if (showDownBubble) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 16.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    SmallFloatingActionButton(onClick = {
+                        showDownBubble = false
+                        scope.launch { listState.animateScrollToItem(0) }
+                    }) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "پیام‌های جدید")
+                    }
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
