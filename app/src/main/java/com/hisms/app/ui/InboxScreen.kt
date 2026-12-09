@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.animation.AnimatedContent
 import kotlin.math.abs
 import androidx.compose.animation.core.exponentialDecay
@@ -228,7 +229,7 @@ fun InboxScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
         if (selected.isEmpty()) {
-            AnimatedVisibility(visible = !collapsed, exit = fadeOut() + shrinkVertically()) {
+            AnimatedVisibility(visible = false) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleLarge,
@@ -266,9 +267,28 @@ fun InboxScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (collapsed) 12.dp else 16.dp, vertical = if (collapsed) 6.dp else 0.dp)
+                .then(
+                    if (collapsed) Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                    else Modifier
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (collapsed) {
+                Text(
+                    filter.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             AnimatedVisibility(
                 visible = showField,
                 modifier = Modifier.weight(1f),
@@ -367,7 +387,7 @@ fun InboxScreen(
                     MenuAction("تنظیمات", Icons.Filled.Settings) { menuOpen = false; onOpenSettings() }
                 }
             }
-            if (showChips && filter != InboxFilter.ARCHIVED) {
+            if (showChips && filter != InboxFilter.ARCHIVED && !collapsed) {
                 var editingChips by remember { mutableStateOf(false) }
                 val visibleFilters = chipOrderState
                     .map { InboxFilter.valueOf(it) }
