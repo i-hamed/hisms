@@ -154,6 +154,7 @@ fun InboxScreen(
     onChipOrderChange: (List<String>) -> Unit = {},
     badgeOn: Boolean = true,
     scrollSpeed: Float = 1f,
+    drafts: Map<Long, String> = emptyMap(),
     scrollFriction: Float = 1f,
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
@@ -469,6 +470,7 @@ fun InboxScreen(
                             pinned = conv.threadId in pinnedIds,
                             selected = isSelected,
                             showBadge = badgeOn,
+                            draft = drafts[conv.threadId],
                             photoUri = photos[phoneKey(conv.address)],
                             onClick = {
                                 if (selected.isNotEmpty()) {

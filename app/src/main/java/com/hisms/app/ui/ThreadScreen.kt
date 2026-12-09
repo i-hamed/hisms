@@ -540,7 +540,7 @@ fun ThreadScreen(
                     }) {
                         val allPinned = selection.all { it in pinnedMessageIds }
                         if (allPinned) {
-                            Icon(Icons.Filled.Close, contentDescription = "پین نکردن")
+                            UnpinIcon()
                         } else {
                             Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
                         }

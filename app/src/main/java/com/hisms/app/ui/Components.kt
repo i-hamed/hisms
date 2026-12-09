@@ -1,5 +1,9 @@
 package com.hisms.app.ui
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.BorderStroke
@@ -180,6 +184,7 @@ fun ConversationRow(
     selected: Boolean = false,
     photoUri: String? = null,
     showBadge: Boolean = true,
+    draft: String? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -210,7 +215,15 @@ fun ConversationRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            DirectionalText(
+            if (!draft.isNullOrEmpty()) {
+                Text(
+                    "پیش‌نویس: $draft",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else DirectionalText(
                 conversation.lastMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -434,3 +447,25 @@ private val avatarPalette = listOf(
 /** A stable color for each name, so every conversation has its own avatar color. */
 fun avatarColorFor(name: String): Color =
     avatarPalette[kotlin.math.abs(name.hashCode()) % avatarPalette.size]
+
+/** A pin with a diagonal line through it, for "unpin". */
+@Composable
+fun UnpinIcon(contentDescription: String = "پین نکردن") {
+    val tint = LocalContentColor.current
+    Box(modifier = Modifier.size(24.dp)) {
+        Icon(
+            Icons.Filled.PushPin,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize()
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawLine(
+                color = tint,
+                start = Offset(size.width * 0.1f, size.height * 0.1f),
+                end = Offset(size.width * 0.9f, size.height * 0.9f),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package com.hisms.app
 
+import com.hisms.app.ui.UnpinIcon
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.PredictiveBackHandler
 import com.hisms.app.ui.NewMessageBubble
@@ -449,6 +450,9 @@ private fun AppContent(
                                 onChipOrderChange = { settings.setChipOrder(it) },
                                 badgeOn = settings.showUnreadBadge,
                                 starredThreadIds = settings.starredThreadIds(),
+                                drafts = conversations.mapNotNull { c ->
+                                    settings.draft(c.threadId.toString()).takeIf { it.isNotEmpty() }?.let { c.threadId to it }
+                                }.toMap(),
                                 scrollSpeed = settings.scrollSpeed(),
                                 scrollFriction = settings.scrollFriction(),
                                 onSelectedChange = { selectedConvs = it },
@@ -837,7 +841,7 @@ private fun SelectionBar(
         ) {
             IconButton(onClick = onPin) {
                 if (pinned) {
-                    Icon(Icons.Filled.Close, contentDescription = "پین نکردن")
+                    UnpinIcon()
                 } else {
                     Icon(Icons.Filled.PushPin, contentDescription = "سنجاق کردن")
                 }
