@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.AnimatedContent
@@ -136,6 +137,7 @@ private fun highlight(text: String, query: String): AnnotatedString = buildAnnot
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InboxScreen(
@@ -290,9 +292,9 @@ fun InboxScreen(
                 )
                 Spacer(Modifier.width(8.dp))
             }
+            Box(modifier = Modifier.weight(1f)) {
             AnimatedVisibility(
                 visible = showField,
-                modifier = Modifier.weight(1f),
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
@@ -306,8 +308,7 @@ fun InboxScreen(
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
                 )
             }
-            // When the field is hidden, this spacer pushes the search and menu buttons to the right side.
-            if (!showField) Spacer(Modifier.weight(1f))
+            }
             if (!showField) {
                 IconButton(onClick = { searchOpen = true }) {
                     Icon(Icons.Filled.Search, contentDescription = "جستجو")
@@ -465,7 +466,18 @@ fun InboxScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
                                     .width(64.dp)
-                                    .clickable { onOpenThread(conv.threadId) }
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (selected.isNotEmpty()) {
+                                                onSelectedChange(if (conv.threadId in selected) selected - conv.threadId else selected + conv.threadId)
+                                            } else {
+                                                onOpenThread(conv.threadId)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            onSelectedChange(if (conv.threadId in selected) selected - conv.threadId else selected + conv.threadId)
+                                        }
+                                    )
                             ) {
                                 ContactAvatar(conv.displayName, photos[phoneKey(conv.address)], sizeDp = 52)
                                 Spacer(Modifier.height(4.dp))
@@ -484,7 +496,7 @@ fun InboxScreen(
                     flingBehavior = tunedFling(scrollSpeed, scrollFriction),
                     contentPadding = PaddingValues(bottom = 120.dp)
                 ) {
-                    items(visible, key = { it.threadId }) { conv ->
+                    items(visible.filter { it.threadId !in pinnedIds }, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
                         ConversationRow(
                             conversation = conv,

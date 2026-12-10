@@ -110,6 +110,14 @@ class AppSettings(context: Context) {
         edit.apply()
     }
 
+    /** Color of SIM 1 (index 0) and SIM 2 (index 1) in the chat. */
+    fun simColor(index: Int): Int =
+        prefs.getInt("sim_color_$index", if (index == 0) 0xFF3B82F6.toInt() else 0xFFF97316.toInt())
+
+    fun setSimColor(index: Int, color: Int) {
+        prefs.edit().putInt("sim_color_$index", color).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

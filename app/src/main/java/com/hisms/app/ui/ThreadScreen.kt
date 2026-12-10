@@ -465,7 +465,7 @@ fun ThreadScreen(
                     onValueChange = { draft = it },
                     minLines = 1,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = (16f * textScale).sp),
-                    maxLines = 6,
+                    maxLines = 4,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color.Transparent,
                         unfocusedBorderColor = Color.Transparent,
@@ -523,10 +523,10 @@ fun ThreadScreen(
                     Text(
                         "سیم ${index + 1}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = Color(appSettings.simColor(index.coerceAtLeast(0))),
                         modifier = Modifier
                             .padding(end = 6.dp)
-                            .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                            .border(1.dp, Color(appSettings.simColor(index.coerceAtLeast(0))), RoundedCornerShape(50))
                             .clickable { simSub = sims[(index + 1) % sims.size] }
                             .padding(horizontal = 8.dp, vertical = 6.dp)
                     )

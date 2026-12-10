@@ -346,6 +346,44 @@ fun SettingsScreen(
                     }
                 }
 
+                SectionLabel("رنگ سیم‌ها")
+                val simPalette = listOf(0xFF3B82F6, 0xFFF97316, 0xFF22C55E, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6)
+                var simColors by remember { mutableStateOf(listOf(settings.simColor(0), settings.simColor(1))) }
+                SettingsCard {
+                    listOf(0, 1).forEach { idx ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("سیم ${idx + 1}", modifier = Modifier.weight(1f))
+                            simPalette.forEach { c ->
+                                val value = c.toInt()
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = 6.dp)
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(value))
+                                        .border(
+                                            if (simColors[idx] == value) 3.dp else 0.dp,
+                                            MaterialTheme.colorScheme.onSurface,
+                                            CircleShape
+                                        )
+                                        .clickable {
+                                            settings.setSimColor(idx, value)
+                                            simColors = listOf(
+                                                if (idx == 0) value else simColors[0],
+                                                if (idx == 1) value else simColors[1]
+                                            )
+                                        }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 SectionLabel("کاغذدیواری گفتگو")
                 var wallpaper by remember { mutableStateOf(settings.wallpaper()) }
                 SettingsCard {
