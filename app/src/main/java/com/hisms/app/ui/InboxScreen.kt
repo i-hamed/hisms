@@ -138,7 +138,6 @@ private fun highlight(text: String, query: String): AnnotatedString = buildAnnot
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InboxScreen(
     title: String,
@@ -293,11 +292,7 @@ fun InboxScreen(
                 Spacer(Modifier.width(8.dp))
             }
             Box(modifier = Modifier.weight(1f)) {
-            AnimatedVisibility(
-                visible = showField,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
+            if (showField) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
