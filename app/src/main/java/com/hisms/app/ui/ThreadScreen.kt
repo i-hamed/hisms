@@ -521,7 +521,7 @@ fun ThreadScreen(
                 if (sims.size > 1) {
                     val index = sims.indexOf(chosenSim)
                     Text(
-                        "سیم ${index + 1}",
+                        appSettings.simName(index.coerceAtLeast(0)),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(appSettings.simColor(index.coerceAtLeast(0))),
                         modifier = Modifier

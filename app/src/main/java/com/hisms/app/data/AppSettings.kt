@@ -118,6 +118,13 @@ class AppSettings(context: Context) {
         prefs.edit().putInt("sim_color_$index", color).apply()
     }
 
+    /** Name of SIM 1 (index 0) and SIM 2 (index 1). */
+    fun simName(index: Int): String = prefs.getString("sim_name_$index", "سیم ${index + 1}") ?: "سیم ${index + 1}"
+
+    fun setSimName(index: Int, name: String) {
+        prefs.edit().putString("sim_name_$index", name.ifBlank { "سیم ${index + 1}" }).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -130,6 +131,33 @@ fun SettingsScreen(
                 )
                 DefaultAppHeader(isDefault)
                 Spacer(Modifier.height(16.dp))
+                SectionLabel("حس اسکرول (آزمایشی)")
+                var scrollSpeedUi by remember { mutableStateOf(settings.scrollSpeed()) }
+                var scrollFrictionUi by remember { mutableStateOf(settings.scrollFriction()) }
+                SettingsCard {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("شتاب کشیدن: ${"%.2f".format(scrollSpeedUi)}")
+                        Slider(
+                            value = scrollSpeedUi,
+                            onValueChange = {
+                                scrollSpeedUi = it
+                                settings.setScrollSpeed(it)
+                            },
+                            valueRange = 0.3f..2.5f
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("اصطکاک (بزرگ‌تر = زودتر می‌ایستد): ${"%.2f".format(scrollFrictionUi)}")
+                        Slider(
+                            value = scrollFrictionUi,
+                            onValueChange = {
+                                scrollFrictionUi = it
+                                settings.setScrollFriction(it)
+                            },
+                            valueRange = 0.3f..3f
+                        )
+                    }
+                }
+
                 SettingsCard {
                     NavRow(Icons.Filled.Palette, appearanceColor, "ظاهر", "حالت، رنگ، فونت و اندازه‌ی متن") { page = "appearance" }
                     RowDivider()
@@ -319,33 +347,6 @@ fun SettingsScreen(
                         }
                 }
 
-                SectionLabel("حس اسکرول (آزمایشی)")
-                var scrollSpeedUi by remember { mutableStateOf(settings.scrollSpeed()) }
-                var scrollFrictionUi by remember { mutableStateOf(settings.scrollFriction()) }
-                SettingsCard {
-                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                        Text("شتاب کشیدن: ${"%.2f".format(scrollSpeedUi)}")
-                        Slider(
-                            value = scrollSpeedUi,
-                            onValueChange = {
-                                scrollSpeedUi = it
-                                settings.setScrollSpeed(it)
-                            },
-                            valueRange = 0.3f..2.5f
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text("اصطکاک (بزرگ‌تر = زودتر می‌ایستد): ${"%.2f".format(scrollFrictionUi)}")
-                        Slider(
-                            value = scrollFrictionUi,
-                            onValueChange = {
-                                scrollFrictionUi = it
-                                settings.setScrollFriction(it)
-                            },
-                            valueRange = 0.3f..3f
-                        )
-                    }
-                }
-
                 SectionLabel("رنگ سیم‌ها")
                 val simPalette = listOf(0xFF3B82F6, 0xFFF97316, 0xFF22C55E, 0xFFA855F7, 0xFFEC4899, 0xFF14B8A6)
                 var simColors by remember { mutableStateOf(listOf(settings.simColor(0), settings.simColor(1))) }
@@ -381,6 +382,25 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                SectionLabel("نام سیم‌ها")
+                var simNames by remember { mutableStateOf(listOf(settings.simName(0), settings.simName(1))) }
+                SettingsCard {
+                    listOf(0, 1).forEach { idx ->
+                        OutlinedTextField(
+                            value = simNames[idx],
+                            onValueChange = { v ->
+                                simNames = simNames.toMutableList().also { it[idx] = v }
+                                settings.setSimName(idx, v)
+                            },
+                            label = { Text("نام سیم ${idx + 1}") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
                     }
                 }
 

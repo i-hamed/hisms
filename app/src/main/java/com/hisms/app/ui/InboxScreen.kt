@@ -199,6 +199,7 @@ fun InboxScreen(
             .take(300)
     }
 
+    val unreadTotal = named.count { it.unreadCount > 0 }
     val visible = named
         .filter { conv ->
             val isArchived = conv.threadId in archivedIds
@@ -400,7 +401,7 @@ fun InboxScreen(
                                 selected = f == filter,
                                 onClick = { filter = f },
                                 shape = RoundedCornerShape(50),
-                                label = { Text(f.label) },
+                                label = { Text(if (f == InboxFilter.UNREAD && unreadTotal > 0) "${f.label} ($unreadTotal)" else f.label) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = filterColor(f).copy(alpha = 0.12f),
                                     labelColor = filterColor(f),

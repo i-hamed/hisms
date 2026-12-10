@@ -461,6 +461,7 @@ private fun AppContent(
                                     route = Route.Thread(threadId)
                                     scope.launch {
                                         withContext(Dispatchers.IO) { repo.markThreadRead(threadId) }
+                                        refreshTick++
                                     }
                                 },
                                 onOpenThread = { id ->
