@@ -121,9 +121,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Text that another app shared with Hisms, waiting for a conversation to be chosen. */
+object ShareInbox {
+    var text by mutableStateOf<String?>(null)
+}
+
 class MainActivity : ComponentActivity() {
+    private fun readShare(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (!shared.isNullOrBlank()) ShareInbox.text = shared
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readShare(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readShare(intent)
         enableEdgeToEdge()
         Notifications.ensureChannel(this)
         setContent {
@@ -260,6 +278,11 @@ private fun AppContent(
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
     var pendingScrollId by remember { mutableStateOf<Long?>(null) }
     var pendingQuery by remember { mutableStateOf("") }
+    var pendingDraft by remember { mutableStateOf("") }
+    // A shared text goes to the contact list first, so the user picks the recipient.
+    LaunchedEffect(ShareInbox.text) {
+        if (ShareInbox.text != null) route = Route.Contacts
+    }
     val remoteContext = LocalContext.current
     val pendingRequest = RemoteServer.pendingSend
     if (pendingRequest != null) {
@@ -496,6 +519,7 @@ private fun AppContent(
                                     }
                                 },
                                 onOpenThread = { id ->
+                                    pendingDraft = ""
                                     pendingQuery = ""
                                     route = Route.Thread(id)
                                     scope.launch {
@@ -515,8 +539,13 @@ private fun AppContent(
 
                             Route.Contacts -> ContactsScreen(
                                 contacts = contactList,
+                                quickTargets = if (ShareInbox.text == null) emptyList()
+                                else conversations.filter { it.threadId in pinnedIds }
+                                    .map { ContactEntry(it.displayName, listOf(it.address), null) },
                                 granted = contactsGranted,
                                 onOpen = { entry, number ->
+                                    pendingDraft = ShareInbox.text.orEmpty()
+                                    ShareInbox.text = null
                                     val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(number) }
                                     route = if (conv != null) Route.Thread(conv.threadId) else Route.Compose(number)
                                 }
@@ -689,6 +718,7 @@ private fun AppContent(
                                     },
                                     scrollToId = pendingScrollId,
                                     highlight = pendingQuery,
+                                    initialDraft = pendingDraft,
                                     draftKey = threadId?.toString() ?: address.orEmpty(),
                                     address = address.orEmpty(),
                                     canReply = address?.any { it.isLetter() }?.not() ?: true,

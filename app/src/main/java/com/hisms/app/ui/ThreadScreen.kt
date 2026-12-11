@@ -141,6 +141,7 @@ fun ThreadScreen(
     photoUri: String?,
     scrollToId: Long? = null,
     highlight: String = "",
+    initialDraft: String = "",
     draftKey: String = "",
     canReply: Boolean = true,
     address: String = "",
@@ -163,6 +164,9 @@ fun ThreadScreen(
 ) {
     val draftContext = LocalContext.current
     var draft by remember(draftKey) { mutableStateOf(AppSettings(draftContext).draft(draftKey)) }
+    LaunchedEffect(initialDraft) {
+        if (initialDraft.isNotEmpty() && draft.isEmpty()) draft = initialDraft
+    }
     LaunchedEffect(draft, draftKey) { AppSettings(draftContext).setDraft(draftKey, draft) }
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var flashId by remember { mutableStateOf<Long?>(null) }
@@ -497,6 +501,7 @@ fun ThreadScreen(
             val expanded = canReply && (draft.isNotEmpty() || inputFocused || showPlus || showEmoji || expandAndFocus)
             LaunchedEffect(expandAndFocus) {
                 if (expandAndFocus) {
+                    kotlinx.coroutines.delay(60)
                     focusRequester.requestFocus()
                     expandAndFocus = false
                 }

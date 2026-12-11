@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -38,7 +39,8 @@ import com.hisms.app.data.ContactEntry
 fun ContactsScreen(
     contacts: List<ContactEntry>,
     granted: Boolean,
-    onOpen: (ContactEntry, String) -> Unit
+    onOpen: (ContactEntry, String) -> Unit,
+    quickTargets: List<ContactEntry> = emptyList()
 ) {
     // Alphabetical groups, each with its letter as a heading.
     val groups = contacts
@@ -72,6 +74,32 @@ fun ContactsScreen(
             }
         )
         Spacer(Modifier.height(8.dp))
+        if (quickTargets.isNotEmpty()) {
+            Text(
+                "پین‌شده‌ها",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(bottom = 8.dp)
+            ) {
+                items(quickTargets) { c ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(64.dp)
+                            .clickable { onOpen(c, c.numbers.first()) }
+                    ) {
+                        ContactAvatar(c.name, c.photoUri, sizeDp = 52)
+                        Spacer(Modifier.height(4.dp))
+                        Text(c.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
         when {
             !granted -> EmptyState("برای دیدن مخاطبین، دسترسی به مخاطبین را بدهید")
             contacts.isEmpty() -> EmptyState("مخاطبی پیدا نشد")
