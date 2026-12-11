@@ -125,6 +125,15 @@ class AppSettings(context: Context) {
         prefs.edit().putString("sim_name_$index", name.ifBlank { "سیم ${index + 1}" }).apply()
     }
 
+    /** Ready-made replies, one per line in settings. */
+    fun phrases(): List<String> =
+        prefs.getString("phrases", null)?.split("\n")?.filter { it.isNotBlank() }
+            ?: listOf("ممنون", "باشه", "الان می‌آیم", "بعداً پیام می‌دم")
+
+    fun setPhrases(list: List<String>) {
+        prefs.edit().putString("phrases", list.joinToString("\n")).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

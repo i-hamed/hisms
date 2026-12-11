@@ -1,5 +1,13 @@
 package com.hisms.app.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +52,25 @@ fun ContactsScreen(
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         Spacer(Modifier.height(12.dp))
+        var typed by remember { mutableStateOf("") }
+        OutlinedTextField(
+            value = typed,
+            onValueChange = { typed = it },
+            singleLine = true,
+            label = { Text("شماره‌ی جدید") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            trailingIcon = {
+                IconButton(onClick = {
+                    val number = typed.trim()
+                    if (number.count { it.isDigit() } >= 5) onOpen(ContactEntry(number, listOf(number), null), number)
+                }) {
+                    Icon(Icons.Filled.Send, contentDescription = "گفتگو")
+                }
+            }
+        )
+        Spacer(Modifier.height(8.dp))
         when {
             !granted -> EmptyState("برای دیدن مخاطبین، دسترسی به مخاطبین را بدهید")
             contacts.isEmpty() -> EmptyState("مخاطبی پیدا نشد")
@@ -74,7 +101,7 @@ fun ContactsScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     c.numbers.forEach { number ->
                                         Text(
-                                            number,
+                                            ltrText(number),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier

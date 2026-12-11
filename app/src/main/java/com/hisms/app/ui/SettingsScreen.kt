@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import com.hisms.app.data.RemoteServer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
@@ -385,6 +386,35 @@ fun SettingsScreen(
                     }
                 }
 
+                val remoteContext = LocalContext.current
+                SectionLabel("کنترل از کامپیوتر (شبکه‌ی Wi‑Fi)")
+                SettingsCard {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("فعال باشد", modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = RemoteServer.running,
+                                onCheckedChange = { on ->
+                                    runCatching { if (on) RemoteServer.start(remoteContext) else RemoteServer.stop() }
+                                }
+                            )
+                        }
+                        if (RemoteServer.running) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("نشانی: http://${RemoteServer.localIp() ?: "نامشخص"}:${RemoteServer.PORT}")
+                            Text("کد جفت‌سازی: ${RemoteServer.pairingCode}")
+                            val connected = RemoteServer.connectedIp
+                            if (connected != null) {
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("متصل: $connected", modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { RemoteServer.disconnect() }) { Text("قطع اتصال") }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 SectionLabel("نام سیم‌ها")
                 var simNames by remember { mutableStateOf(listOf(settings.simName(0), settings.simName(1))) }
                 SettingsCard {
@@ -402,6 +432,24 @@ fun SettingsScreen(
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
+                }
+
+                SectionLabel("جملات آماده")
+                var phrasesText by remember { mutableStateOf(settings.phrases().joinToString("\n")) }
+                SettingsCard {
+                    OutlinedTextField(
+                        value = phrasesText,
+                        onValueChange = {
+                            phrasesText = it
+                            settings.setPhrases(it.lines().filter { line -> line.isNotBlank() })
+                        },
+                        label = { Text("هر خط یک جمله") },
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    )
                 }
 
                 SectionLabel("کاغذدیواری گفتگو")
@@ -551,7 +599,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "بدون اینترنت، بدون تبلیغ و بدون حساب کاربری. پیام‌های شما فقط روی همین گوشی می‌مانند.",
+                        "بدون ارتباط با اینترنت، بدون تبلیغ و بدون حساب کاربری. پیام‌های شما روی همین گوشی می‌مانند، و کنترل از کامپیوتر فقط در شبکه‌ی Wi‑Fi خانه کار می‌کند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp)

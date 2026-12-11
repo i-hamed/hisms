@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import android.net.Uri
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material.icons.filled.Image
@@ -137,7 +138,10 @@ fun ThreadScreen(
     title: String,
     photoUri: String?,
     scrollToId: Long? = null,
+    highlight: String = "",
     draftKey: String = "",
+    canReply: Boolean = true,
+    address: String = "",
     onOpenContacts: () -> Unit = {},
     onScrolled: () -> Unit = {},
     messages: List<SmsMessage>,
@@ -199,6 +203,9 @@ fun ThreadScreen(
         } else {
             showDownBubble = true
         }
+    }
+    LaunchedEffect(inputFocused) {
+        if (inputFocused) listState.animateScrollToItem(0)
     }
     LaunchedEffect(atBottom) {
         if (atBottom) showDownBubble = false
@@ -325,6 +332,53 @@ fun ThreadScreen(
             }
         }
 
+        // Search matches inside this conversation, newest first, with a bar to move between them.
+        val matchIds = remember(ordered, highlight) {
+            if (highlight.isBlank()) emptyList()
+            else ordered.filter { it.body.contains(highlight, ignoreCase = true) }.map { it.id }
+        }
+        var matchPos by remember(matchIds) {
+            mutableStateOf(matchIds.indexOf(scrollToId).coerceAtLeast(0))
+        }
+        fun jumpToMatch(position: Int) {
+            val id = matchIds.getOrNull(position) ?: return
+            scope.launch {
+                val index = rows.indexOfFirst { it is SmsMessage && it.id == id }
+                if (index >= 0) listState.animateScrollToItem(index)
+                flashId = id
+            }
+        }
+        if (matchIds.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${matchPos + 1} از ${matchIds.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = {
+                    if (matchPos < matchIds.lastIndex) {
+                        matchPos++
+                        jumpToMatch(matchPos)
+                    }
+                }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "قدیمی‌تر")
+                }
+                IconButton(onClick = {
+                    if (matchPos > 0) {
+                        matchPos--
+                        jumpToMatch(matchPos)
+                    }
+                }) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "جدیدتر")
+                }
+            }
+        }
         LazyColumn(
             state = listState,
             flingBehavior = tunedFling(appSettings.scrollSpeed(), appSettings.scrollFriction()),
@@ -411,7 +465,7 @@ fun ThreadScreen(
                     if (isPinnedMsg && !msg.isIncoming) pinMark()
                     Box(modifier = Modifier.weight(1f)) {
                         Column {
-                            MessageBubble(msg, textScale, starred = msg.id in starred)
+                            MessageBubble(msg, textScale, starred = msg.id in starred, highlight = highlight)
                             if (otpCode != null) {
                                 CodeChip(code = otpCode, onCopy = {
                                     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -427,14 +481,25 @@ fun ThreadScreen(
         }
 
         if (!selecting) {
-            val expanded = draft.isNotEmpty() || inputFocused || showPlus || showEmoji || expandAndFocus
+            val hasPhonePermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_PHONE_STATE
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasPhonePermission && sims.isEmpty()) {
+                Text(
+                    "سیم‌کارتی در این گوشی پیدا نشد؛ پیامک ارسال نمی‌شود",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+            }
+            val expanded = canReply && (draft.isNotEmpty() || inputFocused || showPlus || showEmoji || expandAndFocus)
             LaunchedEffect(expandAndFocus) {
                 if (expandAndFocus) {
                     focusRequester.requestFocus()
                     expandAndFocus = false
                 }
             }
-            if (showDownBubble) {
+            if (!atBottom) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -519,17 +584,20 @@ fun ThreadScreen(
                     }
                 }
                 if (sims.size > 1) {
-                    val index = sims.indexOf(chosenSim)
-                    Text(
-                        appSettings.simName(index.coerceAtLeast(0)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(appSettings.simColor(index.coerceAtLeast(0))),
+                    val index = sims.indexOf(chosenSim).coerceAtLeast(0)
+                    val simColor = Color(appSettings.simColor(index))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .padding(end = 6.dp)
-                            .border(1.dp, Color(appSettings.simColor(index.coerceAtLeast(0))), RoundedCornerShape(50))
+                            .border(1.dp, simColor, RoundedCornerShape(50))
                             .clickable { simSub = sims[(index + 1) % sims.size] }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        SimIcon(simColor)
+                        Spacer(Modifier.width(6.dp))
+                        Text(appSettings.simName(index), style = MaterialTheme.typography.labelSmall, color = simColor)
+                    }
                 }
                 if (inputFocused || showEmoji) {
                     IconButton(onClick = {
@@ -566,35 +634,43 @@ fun ThreadScreen(
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = {
+                    IconButton(enabled = canReply, onClick = {
                         showEmoji = false
                         focusManager.clearFocus()
                         showPlus = true
                     }) {
                         Icon(Icons.Filled.Add, contentDescription = "بیشتر")
                     }
-                    IconButton(onClick = {
+                    IconButton(enabled = canReply, onClick = {
                         focusManager.clearFocus()
                         showEmoji = true
                     }) {
                         Text("🙂", fontSize = 22.sp)
                     }
                     Text(
-                        "پیام...",
+                        if (canReply) "پیام..." else "این فرستنده شماره ندارد؛ پاسخ داده نمی‌شود",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { expandAndFocus = true }
+                            .clickable(enabled = canReply) { expandAndFocus = true }
                             .padding(horizontal = 8.dp, vertical = 10.dp)
                     )
                 }
             }
             if (showPlus) {
-                PlusPanel(onOpenContacts = {
-                    showPlus = false
-                    onOpenContacts()
-                })
+                PlusPanel(
+                    address = address,
+                    phrases = appSettings.phrases(),
+                    onInsert = { text ->
+                        draft = if (draft.isBlank()) text else "$draft $text"
+                        showPlus = false
+                    },
+                    onOpenContacts = {
+                        showPlus = false
+                        onOpenContacts()
+                    }
+                )
             }
             if (showEmoji) {
                 EmojiPanel(recent = recent, onPick = { e -> draft += e; appSettings.addRecentEmoji(e); recent = appSettings.recentEmojis() })
@@ -855,7 +931,7 @@ private fun MessageInfoDialog(
             Column {
                 InfoLine("زمان", "${formatDateSmart(msg.timestamp)} - ${formatTime(msg.timestamp)}")
                 InfoLine("نوع", direction)
-                InfoLine("شماره", msg.address)
+                InfoLine("شماره", ltrText(msg.address))
                 if (msg.subId >= 0) InfoLine("شناسه‌ی سیم", msg.subId.toString())
                 InfoLine("وضعیت", statusText)
             }
@@ -958,21 +1034,52 @@ private fun SheetAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlusPanel(onOpenContacts: () -> Unit) {
+private fun PlusPanel(
+    address: String,
+    phrases: List<String>,
+    onInsert: (String) -> Unit,
+    onOpenContacts: () -> Unit
+) {
+    val context = LocalContext.current
+    var showPhrases by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(200.dp)
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 12.dp, vertical = 16.dp)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             PlusAction(Icons.Filled.Person, "مخاطبین", enabled = true, onClick = onOpenContacts)
+            PlusAction(Icons.Filled.Share, "واتس‌اپ", enabled = address.any { it.isDigit() }) {
+                openWhatsApp(context, address)
+            }
+            PlusAction(Icons.Filled.Reply, "جملات آماده", enabled = phrases.isNotEmpty()) {
+                showPhrases = !showPhrases
+            }
             PlusAction(Icons.Filled.Schedule, "زمان‌بندی", enabled = false, onClick = {})
-            PlusAction(Icons.Filled.Reply, "پاسخ سریع", enabled = false, onClick = {})
-            PlusAction(Icons.Filled.Image, "تصویر", enabled = false, onClick = {})
+        }
+        if (showPhrases) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().height(130.dp).padding(top = 8.dp)) {
+                items(phrases) { phrase ->
+                    Text(
+                        phrase,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onInsert(phrase) }
+                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                    )
+                }
+            }
         }
     }
+}
+
+/** Opens the chat with this number in WhatsApp (wa.me needs the international form). */
+private fun openWhatsApp(context: Context, address: String) {
+    var digits = address.filter { it.isDigit() }
+    if (digits.startsWith("0")) digits = "98" + digits.drop(1)
+    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")))
 }
 
 @Composable

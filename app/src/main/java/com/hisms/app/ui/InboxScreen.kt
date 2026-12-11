@@ -1,5 +1,9 @@
 package com.hisms.app.ui
 
+import com.hisms.app.data.RemoteServer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -158,10 +162,11 @@ fun InboxScreen(
     badgeOn: Boolean = true,
     scrollSpeed: Float = 1f,
     drafts: Map<Long, String> = emptyMap(),
+    mutedKeys: Set<String> = emptySet(),
     scrollFriction: Float = 1f,
     onSelectedChange: (Set<Long>) -> Unit,
     onOpenThread: (Long) -> Unit,
-    onOpenMessage: (Long, Long) -> Unit = { threadId, _ -> onOpenThread(threadId) },
+    onOpenMessage: (Long, Long, String) -> Unit = { threadId, _, _ -> onOpenThread(threadId) },
     onOpenArchive: () -> Unit,
     onOpenBlocked: () -> Unit,
     onOpenTrash: () -> Unit,
@@ -225,6 +230,7 @@ fun InboxScreen(
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var showRemote by remember { mutableStateOf(false) }
     LaunchedEffect(collapsed) {
         if (collapsed && query.isBlank()) searchOpen = false
     }
@@ -340,7 +346,7 @@ fun InboxScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onOpenMessage(msg.threadId, msg.id) }
+                                .clickable { onOpenMessage(msg.threadId, msg.id, query) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -373,6 +379,9 @@ fun InboxScreen(
                 }
             }
         } else {
+            if (showRemote) {
+                RemoteControlDialog(onDismiss = { showRemote = false })
+            }
             AnimatedVisibility(visible = menuOpen) {
                 Row(
                     modifier = Modifier
@@ -382,6 +391,7 @@ fun InboxScreen(
                 ) {
                     MenuAction("بایگانی", Icons.Filled.Archive) { menuOpen = false; onOpenArchive() }
                     MenuAction("سطل زباله", Icons.Filled.Delete) { menuOpen = false; onOpenTrash() }
+                    MenuAction("کامپیوتر", Icons.Filled.Computer) { menuOpen = false; showRemote = true }
                     MenuAction("تنظیمات", Icons.Filled.Settings) { menuOpen = false; onOpenSettings() }
                 }
             }
@@ -500,6 +510,7 @@ fun InboxScreen(
                             selected = isSelected,
                             showBadge = badgeOn,
                             draft = drafts[conv.threadId],
+                            muted = phoneKey(conv.address) in mutedKeys,
                             photoUri = photos[phoneKey(conv.address)],
                             onClick = {
                                 if (selected.isNotEmpty()) {
@@ -599,4 +610,34 @@ fun tunedFling(speed: Float, friction: Float): FlingBehavior {
             }
         }
     }
+}
+
+/** Turns the computer control on or off, and shows the address, code and connected computer. */
+@Composable
+private fun RemoteControlDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("کنترل از کامپیوتر") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("فعال باشد", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = RemoteServer.running,
+                        onCheckedChange = { on ->
+                            runCatching { if (on) RemoteServer.start(context) else RemoteServer.stop() }
+                        }
+                    )
+                }
+                if (RemoteServer.running) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("نشانی: http://${RemoteServer.localIp() ?: "نامشخص"}:${RemoteServer.PORT}")
+                    Text("کد جفت‌سازی: ${RemoteServer.pairingCode}")
+                    RemoteServer.connectedIp?.let { Text("متصل: $it") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
 }

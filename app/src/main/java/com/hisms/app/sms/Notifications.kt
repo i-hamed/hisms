@@ -1,5 +1,6 @@
 package com.hisms.app.sms
 
+import androidx.core.app.RemoteInput
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -35,7 +36,9 @@ object Notifications {
         title: String,
         body: String,
         code: String?,
-        settings: AppSettings
+        settings: AppSettings,
+        address: String = "",
+        subId: Int = -1
     ) {
         if (!settings.notificationsEnabled) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -83,6 +86,31 @@ object Notifications {
             builder.addAction(android.R.drawable.ic_menu_edit, "کپی کد", copyPending)
         }
 
-        NotificationManagerCompat.from(context).notify(title.hashCode(), builder.build())
+        val notifId = title.hashCode()
+        // Reply box: only for numbers, because a named sender cannot receive a reply.
+        if (address.isNotEmpty() && address.none { it.isLetter() }) {
+            val remoteInput = RemoteInput.Builder(ReplyReceiver.KEY_REPLY).setLabel("پاسخ").build()
+            val replyIntent = Intent(context, ReplyReceiver::class.java)
+                .putExtra(ReplyReceiver.EXTRA_ADDRESS, address)
+                .putExtra(ReplyReceiver.EXTRA_SUB, subId)
+                .putExtra(ReplyReceiver.EXTRA_NOTIF_ID, notifId)
+            val replyPending = PendingIntent.getBroadcast(
+                context,
+                address.hashCode(),
+                replyIntent,
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val replyAction = NotificationCompat.Action.Builder(
+                android.R.drawable.ic_menu_send,
+                "پاسخ",
+                replyPending
+            )
+                .addRemoteInput(remoteInput)
+                .setAllowGeneratedReplies(false)
+                .build()
+            builder.addAction(replyAction)
+        }
+
+        NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }
 }

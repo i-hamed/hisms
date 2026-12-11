@@ -1,5 +1,12 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.Canvas
@@ -185,6 +192,7 @@ fun ConversationRow(
     photoUri: String? = null,
     showBadge: Boolean = true,
     draft: String? = null,
+    muted: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -209,12 +217,24 @@ fun ConversationRow(
         if (selected) SelectMark() else ContactAvatar(conversation.displayName, photoUri)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                conversation.displayName,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    conversation.displayName,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (muted) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Filled.NotificationsOff,
+                        contentDescription = "بی‌صدا",
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             if (!draft.isNullOrEmpty()) {
                 Text(
                     "پیش‌نویس: $draft",
@@ -345,7 +365,7 @@ fun OtpCard(
 }
 
 @Composable
-fun MessageBubble(message: SmsMessage, scale: Float = 1f, starred: Boolean = false) {
+fun MessageBubble(message: SmsMessage, scale: Float = 1f, starred: Boolean = false, highlight: String = "") {
     val context = LocalContext.current
     val outgoing = !message.isIncoming
     val textColor = if (outgoing) Color.White else MaterialTheme.colorScheme.onSurface
@@ -367,7 +387,7 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f, starred: Boolean = fal
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides directionOf(message.body)) {
                 Text(
-                    linkifiedBody(message.body, context, if (outgoing) Color.White else Blue),
+                    highlightText(linkifiedBody(message.body, context, if (outgoing) Color.White else Blue), highlight),
                     color = textColor,
                     fontSize = if (isEmojiOnly(message.body)) (40f * scale).sp else (16f * scale).sp,
                     lineHeight = if (isEmojiOnly(message.body)) (48f * scale).sp else (24f * scale).sp
@@ -466,6 +486,37 @@ fun UnpinIcon(contentDescription: String = "پین نکردن") {
                 strokeWidth = 2.dp.toPx(),
                 cap = StrokeCap.Round
             )
+        }
+    }
+}
+
+/** Keeps a number or code left-to-right, even inside right-to-left text. */
+fun ltrText(text: String): String = "\u2066$text\u2069"
+
+/** A small SIM-card picture, drawn in the SIM's color. */
+@Composable
+fun SimIcon(color: Color, size: Dp = 16.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        drawRoundRect(color = color, cornerRadius = CornerRadius(w * 0.18f))
+        drawRect(
+            color = Color.White.copy(alpha = 0.9f),
+            topLeft = Offset(w * 0.3f, h * 0.22f),
+            size = Size(w * 0.4f, h * 0.5f)
+        )
+    }
+}
+
+/** Marks every occurrence of the searched text, ignoring case. */
+fun highlightText(text: AnnotatedString, query: String): AnnotatedString {
+    if (query.isBlank()) return text
+    return buildAnnotatedString {
+        append(text)
+        var start = text.text.indexOf(query, ignoreCase = true)
+        while (start >= 0) {
+            addStyle(SpanStyle(background = Color(0x88FFD54F), color = Color.Black), start, start + query.length)
+            start = text.text.indexOf(query, start + query.length, ignoreCase = true)
         }
     }
 }

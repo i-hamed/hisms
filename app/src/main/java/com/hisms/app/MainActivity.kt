@@ -1,5 +1,6 @@
 package com.hisms.app
 
+import com.hisms.app.data.RemoteServer
 import com.hisms.app.ui.UnpinIcon
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.PredictiveBackHandler
@@ -258,6 +259,32 @@ private fun AppContent(
     var contactPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var route by remember { mutableStateOf<Route>(Route.Inbox) }
     var pendingScrollId by remember { mutableStateOf<Long?>(null) }
+    var pendingQuery by remember { mutableStateOf("") }
+    val remoteContext = LocalContext.current
+    RemoteServer.pendingSend?.let { request ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("ارسال از کامپیوتر") },
+            text = { Text("به ${request.address}:\n${request.text}") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val error = withContext(Dispatchers.IO) {
+                            SmsRepository(remoteContext).sendSms(request.address, request.text)
+                        }
+                        request.result = error ?: "ارسال شد"
+                        request.latch.countDown()
+                    }
+                }) { Text("ارسال") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    request.result = "رد شد"
+                    request.latch.countDown()
+                }) { Text("رد") }
+            }
+        )
+    }
     var archivedIds by remember { mutableStateOf(settings.archivedThreads()) }
     var pinnedIds by remember { mutableStateOf(settings.pinnedThreads()) }
     var pinnedMsgIds by remember { mutableStateOf(settings.pinnedMessages()) }
@@ -450,14 +477,16 @@ private fun AppContent(
                                 onChipOrderChange = { settings.setChipOrder(it) },
                                 badgeOn = settings.showUnreadBadge,
                                 starredThreadIds = settings.starredThreadIds(),
+                                mutedKeys = settings.mutedKeys(),
                                 drafts = conversations.mapNotNull { c ->
                                     settings.draft(c.threadId.toString()).takeIf { it.isNotEmpty() }?.let { c.threadId to it }
                                 }.toMap(),
                                 scrollSpeed = settings.scrollSpeed(),
                                 scrollFriction = settings.scrollFriction(),
                                 onSelectedChange = { selectedConvs = it },
-                                onOpenMessage = { threadId, messageId ->
+                                onOpenMessage = { threadId, messageId, query ->
                                     pendingScrollId = messageId
+                                    pendingQuery = query
                                     route = Route.Thread(threadId)
                                     scope.launch {
                                         withContext(Dispatchers.IO) { repo.markThreadRead(threadId) }
@@ -465,6 +494,7 @@ private fun AppContent(
                                     }
                                 },
                                 onOpenThread = { id ->
+                                    pendingQuery = ""
                                     route = Route.Thread(id)
                                     scope.launch {
                                         withContext(Dispatchers.IO) { repo.markThreadRead(id) }
@@ -656,7 +686,10 @@ private fun AppContent(
                                         }
                                     },
                                     scrollToId = pendingScrollId,
+                                    highlight = pendingQuery,
                                     draftKey = threadId?.toString() ?: address.orEmpty(),
+                                    address = address.orEmpty(),
+                                    canReply = address?.any { it.isLetter() }?.not() ?: true,
                                     onOpenContacts = { route = Route.Contacts },
                                     onScrolled = { pendingScrollId = null },
                                     onSend = { text, sub ->

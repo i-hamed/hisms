@@ -40,7 +40,11 @@ class SmsReceiver : BroadcastReceiver() {
         val title = ContactsResolver(context).nameFor(address) ?: address
 
         if (!settings.isMuted(address)) {
-            Notifications.showIncoming(context, title, body, code, settings)
+            Notifications.showIncoming(
+                context, title, body, code, settings,
+                address = address,
+                subId = intent.getIntExtra("subscription", -1)
+            )
         }
     }
 }
