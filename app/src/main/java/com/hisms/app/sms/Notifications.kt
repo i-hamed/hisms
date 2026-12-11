@@ -40,6 +40,7 @@ object Notifications {
         address: String = "",
         subId: Int = -1
     ) {
+        com.hisms.app.data.RemoteServer.notifyChanged()
         if (!settings.notificationsEnabled) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)

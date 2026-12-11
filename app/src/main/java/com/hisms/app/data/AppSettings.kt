@@ -134,6 +134,13 @@ class AppSettings(context: Context) {
         prefs.edit().putString("phrases", list.joinToString("\n")).apply()
     }
 
+    /** When on, messages from the computer are sent without asking on the phone. */
+    fun remoteNoConfirm(): Boolean = prefs.getBoolean("remote_no_confirm", false)
+
+    fun setRemoteNoConfirm(on: Boolean) {
+        prefs.edit().putBoolean("remote_no_confirm", on).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

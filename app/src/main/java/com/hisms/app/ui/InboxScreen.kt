@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import com.hisms.app.data.AppSettings
 import com.hisms.app.data.RemoteServer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Switch
@@ -616,6 +617,7 @@ fun tunedFling(speed: Float, friction: Float): FlingBehavior {
 @Composable
 private fun RemoteControlDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    var noConfirm by remember { mutableStateOf(AppSettings(context).remoteNoConfirm()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("کنترل از کامپیوتر") },
@@ -629,6 +631,13 @@ private fun RemoteControlDialog(onDismiss: () -> Unit) {
                             runCatching { if (on) RemoteServer.start(context) else RemoteServer.stop() }
                         }
                     )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ارسال بدون تأیید", modifier = Modifier.weight(1f))
+                    Switch(checked = noConfirm, onCheckedChange = { on ->
+                        noConfirm = on
+                        AppSettings(context).setRemoteNoConfirm(on)
+                    })
                 }
                 if (RemoteServer.running) {
                     Spacer(Modifier.height(8.dp))

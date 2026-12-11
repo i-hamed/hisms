@@ -37,6 +37,7 @@ object RemoteServer {
     private var token = ""
     private var server: ServerSocket? = null
     private var appContext: Context? = null
+    private val eventClients = java.util.concurrent.CopyOnWriteArrayList<java.io.OutputStream>()
 
     private class Response(
         val status: String,
@@ -132,6 +133,10 @@ object RemoteServer {
             val authed = connectedIp == ip && token.isNotEmpty() &&
                 cookieValue(headers["cookie"]) == token
 
+            if (authed && path == "/api/events") {
+                streamEvents(sock)
+                return
+            }
             val response = route(method, path, query, body, ip, authed)
             val bytes = response.body.toByteArray(Charsets.UTF_8)
             val head = StringBuilder()
@@ -163,12 +168,57 @@ object RemoteServer {
         return when (path) {
             "/" -> Response("200 OK", "text/html", page())
             "/api/conversations" -> Response("200 OK", "application/json", conversationsJson())
+            "/api/phrases" -> Response("200 OK", "application/json", phrasesJson())
             "/api/messages" -> Response("200 OK", "application/json", messagesJson(query["thread"]?.toLongOrNull() ?: -1L))
             "/api/send" ->
                 if (method == "POST") send(body)
                 else Response("405 Method Not Allowed", "text/plain", "")
             else -> Response("404 Not Found", "text/plain", "یافت نشد")
         }
+    }
+
+    /** Keeps a connection open; the page is told when something changed. */
+    private fun streamEvents(sock: Socket) {
+        val out = sock.getOutputStream()
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\n\r\n".toByteArray())
+        out.flush()
+        eventClients.add(out)
+        try {
+            while (running && !sock.isClosed) {
+                Thread.sleep(15000)
+                out.write(": ping\n\n".toByteArray())
+                out.flush()
+            }
+        } catch (e: Exception) {
+            // the computer disconnected
+        } finally {
+            eventClients.remove(out)
+        }
+    }
+
+    /** Called when a message arrives or changes, so open pages refresh at once. */
+    fun notifyChanged() {
+        eventClients.forEach { out ->
+            try {
+                out.write("data: changed\n\n".toByteArray())
+                out.flush()
+            } catch (e: Exception) {
+                eventClients.remove(out)
+            }
+        }
+    }
+
+    private fun nameFor(address: String): String {
+        val ctx = appContext ?: return address
+        val map = ContactsResolver(ctx).loadList()
+            .flatMap { entry -> entry.numbers.map { phoneKey(it) to entry.name } }
+            .toMap()
+        return contactName(map, address)
+    }
+
+    private fun phrasesJson(): String {
+        val ctx = appContext ?: return "[]"
+        return AppSettings(ctx).phrases().joinToString(",", "[", "]") { jsonString(it) }
     }
 
     private fun send(body: String): Response {
@@ -180,6 +230,12 @@ object RemoteServer {
         }
         if (pendingSend != null) {
             return Response("409 Conflict", "application/json", "{\"ok\":false,\"message\":\"یک درخواست دیگر منتظر تأیید است\"}")
+        }
+        val ctx = appContext
+        if (ctx != null && AppSettings(ctx).remoteNoConfirm()) {
+            val error = SmsRepository(ctx).sendSms(address, text)
+            val message = error ?: "ارسال شد"
+            return Response("200 OK", "application/json", "{\"ok\":${error == null},\"message\":${jsonString(message)}}")
         }
         val request = PendingSend(address, text)
         pendingSend = request
@@ -194,7 +250,7 @@ object RemoteServer {
         val repo = SmsRepository(appContext ?: return "[]")
         val conversations = repo.buildConversations(repo.readAllMessages())
         return conversations.joinToString(",", "[", "]") { c ->
-            "{\"threadId\":${c.threadId},\"name\":${jsonString(c.displayName)}," +
+            "{\"threadId\":${c.threadId},\"name\":${jsonString(nameFor(c.address))}," +
                 "\"address\":${jsonString(c.address)},\"last\":${jsonString(c.lastMessage)}," +
                 "\"time\":${c.lastTimestamp},\"unread\":${c.unreadCount}}"
         }
@@ -277,6 +333,13 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 #send:disabled{opacity:.5;cursor:default}
 .back{display:none;background:none;border:0;color:var(--accent);font-size:15px;cursor:pointer;padding:4px 8px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;display:none;font-size:14px}
+#composer{flex-direction:column;align-items:stretch}
+.crow{display:flex;gap:8px;align-items:flex-end}
+.ic{background:none;border:0;font-size:22px;cursor:pointer;padding:4px}
+#quick{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{white-space:nowrap;border:1px solid var(--line);border-radius:50px;padding:6px 12px;background:var(--bg);color:var(--text);cursor:pointer;font-size:13px}
+#emojis{display:none;grid-template-columns:repeat(8,1fr);gap:4px;max-height:170px;overflow:auto;padding:6px;background:var(--bg);border-radius:12px}
+#emojis span{font-size:24px;cursor:pointer;text-align:center;padding:4px}
 @media (max-width:700px){aside{width:100%}main{display:none}body.chat-open aside{display:none}body.chat-open main{display:flex}.back{display:inline-block}}
 </style></head><body>
 <header><h1>Hisms</h1></header>
@@ -287,7 +350,7 @@ main{flex:1;display:flex;flex-direction:column;min-width:0}
 <div id="empty">یک گفتگو را انتخاب کن</div>
 <div id="msgs"></div>
 <div id="status"></div>
-<div id="composer"><textarea id="text" rows="1" placeholder="پیام بنویس..."></textarea><button id="send" onclick="sendMsg()">ارسال</button></div>
+<div id="composer"><div id="quick"></div><div id="emojis"></div><div class="crow"><button class="ic" onclick="toggleEmoji()">🙂</button><textarea id="text" rows="1" placeholder="پیام بنویس..."></textarea><button id="send" onclick="sendMsg()">ارسال</button></div></div>
 </main></div>
 <div id="toast"></div>
 <script>
@@ -346,8 +409,15 @@ var textBox=document.getElementById("text");
 textBox.addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(this.scrollHeight,140)+"px";});
 textBox.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMsg();}});
 document.getElementById("search").addEventListener("input",renderList);
+var EMO=["😀","😂","😍","🥰","😊","😎","🤔","😢","😡","👍","👏","🙏","❤️","🔥","🎉","💯","✅","❌","🤝","🌹","😘","🙈","😴","😅","👌","🥳","😭","🤩","💪","🎁"];
+(function(){var box=document.getElementById("emojis");var h="";EMO.forEach(function(e){h+='<span onclick="insertText(\''+e+'\')">'+e+'</span>';});box.innerHTML=h;})();
+function toggleEmoji(){var b=document.getElementById("emojis");b.style.display=b.style.display==="grid"?"none":"grid";}
+function insertText(t){var box=document.getElementById("text");var s=box.selectionStart||box.value.length;box.value=box.value.slice(0,s)+t+box.value.slice(s);box.focus();}
+function loadPhrases(){fetch("/api/phrases").then(function(r){return r.json();}).then(function(list){var h="";list.forEach(function(p){h+='<span class="chip" onclick="insertText(this.textContent)">'+esc(p)+'</span>';});document.getElementById("quick").innerHTML=h;}).catch(function(){});}
 loadList();
+loadPhrases();
 setInterval(loadList,10000);
+try{var es=new EventSource("/api/events");es.onmessage=function(){loadList();if(cur)loadMsgs(false);};}catch(e){}
 </script></body></html>"""
 
     private fun localIpOrNull(): String? = localIp()
