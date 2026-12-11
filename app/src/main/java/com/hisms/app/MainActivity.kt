@@ -261,7 +261,9 @@ private fun AppContent(
     var pendingScrollId by remember { mutableStateOf<Long?>(null) }
     var pendingQuery by remember { mutableStateOf("") }
     val remoteContext = LocalContext.current
-    RemoteServer.pendingSend?.let { request ->
+    val pendingRequest = RemoteServer.pendingSend
+    if (pendingRequest != null) {
+        val request = pendingRequest
         AlertDialog(
             onDismissRequest = {},
             title = { Text("ارسال از کامپیوتر") },

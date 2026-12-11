@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import android.net.Uri
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.derivedStateOf
@@ -172,6 +173,7 @@ fun ThreadScreen(
     }
     var confirmDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    var inputFocused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val currentScale by rememberUpdatedState(textScale)
@@ -237,7 +239,6 @@ fun ThreadScreen(
     var infoMsg by remember { mutableStateOf<SmsMessage?>(null) }
     var actionMsg by remember { mutableStateOf<SmsMessage?>(null) }
     var starred by remember { mutableStateOf(appSettings.starredMessageIds()) }
-    var inputFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     Column(modifier = Modifier.fillMaxSize().background(wallpaperBrush(appSettings.wallpaper(), MaterialTheme.colorScheme.background.luminance() < 0.5f))) {

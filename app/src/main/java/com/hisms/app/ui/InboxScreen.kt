@@ -634,7 +634,8 @@ private fun RemoteControlDialog(onDismiss: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Text("نشانی: http://${RemoteServer.localIp() ?: "نامشخص"}:${RemoteServer.PORT}")
                     Text("کد جفت‌سازی: ${RemoteServer.pairingCode}")
-                    RemoteServer.connectedIp?.let { Text("متصل: $it") }
+                    val connectedIp = RemoteServer.connectedIp
+                    if (connectedIp != null) Text("متصل: $connectedIp")
                 }
             }
         },
