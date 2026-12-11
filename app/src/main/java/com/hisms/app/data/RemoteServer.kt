@@ -226,42 +226,128 @@ object RemoteServer {
     private fun newToken(): String = (1..32).map { "0123456789abcdef"[Random.nextInt(16)] }.joinToString("")
 
     private fun loginPage(): String = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisms</title></head>
-<body style="font-family:sans-serif;background:#0f1420;color:#e5e7eb;padding:24px">
-<h3>اتصال به Hisms</h3><p>کد ۶ رقمی روی گوشی را وارد کن.</p>
-<form method="get" action="/pair"><input name="code" inputmode="numeric" maxlength="6" style="font-size:20px;padding:8px">
-<button style="font-size:18px;padding:8px 16px">اتصال</button></form></body></html>"""
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisms</title>
+<style>
+:root{--bg:#0e1420;--panel:#151d2c;--line:#243047;--text:#e6eaf2;--muted:#8a96ab;--accent:#3b82f6}
+@media (prefers-color-scheme: light){:root{--bg:#f4f6fb;--panel:#ffffff;--line:#e3e8f2;--text:#1b2433;--muted:#6b7689;--accent:#2563eb}}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font-family:system-ui,Tahoma,sans-serif}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;width:min(360px,92vw);text-align:center}
+h2{margin:0 0 6px}p{color:var(--muted);margin:0 0 18px;font-size:14px}
+input{width:100%;font-size:22px;letter-spacing:6px;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;cursor:pointer}
+</style></head><body><div class="card"><h2>اتصال به Hisms</h2><p>کد ۶ رقمی که روی گوشی نشان داده می‌شود را وارد کن.</p>
+<form method="get" action="/pair"><input name="code" inputmode="numeric" maxlength="6" autofocus><button>اتصال</button></form></div></body></html>"""
 
     private fun page(): String = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisms</title>
 <style>
-body{font-family:sans-serif;margin:0;background:#0f1420;color:#e5e7eb}
-#list,#chat{padding:8px}.c{padding:10px;border-bottom:1px solid #223;cursor:pointer}
-.m{padding:6px 10px;margin:6px;border-radius:12px;max-width:75%}.in{background:#1e2636}.out{background:#2563eb;margin-right:auto}
-#bar{position:sticky;bottom:0;background:#0f1420;padding:8px;display:flex;gap:6px}
-textarea{flex:1;border-radius:10px;padding:8px;background:#1a2233;color:#fff;border:1px solid #334}
-button{padding:8px 14px;border-radius:10px;border:0;background:#2563eb;color:#fff}.small{font-size:12px;color:#94a3b8}
+:root{--bg:#0e1420;--panel:#151d2c;--line:#243047;--text:#e6eaf2;--muted:#8a96ab;--accent:#3b82f6;--in:#1e2738;--out:#2563eb}
+@media (prefers-color-scheme: light){:root{--bg:#f4f6fb;--panel:#ffffff;--line:#e3e8f2;--text:#1b2433;--muted:#6b7689;--accent:#2563eb;--in:#eef2f8}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,Tahoma,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+header{padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0}
+.wrap{flex:1;display:flex;min-height:0}
+aside{width:340px;max-width:100%;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+#search{margin:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px;outline:none}
+#convs{overflow:auto;flex:1}
+.row{display:flex;gap:10px;padding:10px 12px;cursor:pointer;align-items:center}
+.row:hover,.row.active{background:var(--bg)}
+.av{width:44px;height:44px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.meta{flex:1;min-width:0}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.last{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side{text-align:start;font-size:12px;color:var(--muted);flex:none}
+.badge{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;margin-top:4px}
+.small{font-size:12px;color:var(--muted)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+#empty{margin:auto;color:var(--muted)}
+#chatHead{display:none;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;gap:10px}
+#msgs{flex:1;overflow:auto;padding:16px;display:none;flex-direction:column;gap:6px}
+.b{max-width:72%;padding:8px 12px;border-radius:16px;line-height:1.7;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
+.b.in{background:var(--in);align-self:flex-start;border-bottom-right-radius:4px}
+.b.out{background:var(--out);color:#fff;align-self:flex-end;border-bottom-left-radius:4px}
+.t{font-size:11px;opacity:.7;margin-top:3px}
+.day{align-self:center;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 10px;border-radius:10px;margin:6px 0}
+#status{font-size:12px;color:var(--muted);padding:0 16px}
+#composer{display:none;padding:10px;background:var(--panel);border-top:1px solid var(--line);gap:8px;align-items:flex-end}
+#text{flex:1;resize:none;max-height:140px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--text);padding:10px 12px;font:inherit;font-size:15px;outline:none}
+#send{background:var(--accent);color:#fff;border:0;border-radius:14px;padding:10px 18px;font-size:15px;cursor:pointer}
+#send:disabled{opacity:.5;cursor:default}
+.back{display:none;background:none;border:0;color:var(--accent);font-size:15px;cursor:pointer;padding:4px 8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;display:none;font-size:14px}
+@media (max-width:700px){aside{width:100%}main{display:none}body.chat-open aside{display:none}body.chat-open main{display:flex}.back{display:inline-block}}
 </style></head><body>
-<div id="list"></div>
-<div id="chat" style="display:none"><button onclick="back()">بازگشت</button><div id="msgs"></div>
-<div id="bar"><textarea id="t" rows="2"></textarea><button onclick="sendMsg()">ارسال</button></div></div>
+<header><h1>Hisms</h1></header>
+<div class="wrap">
+<aside><input id="search" placeholder="جستجو در گفتگوها"><div id="convs"></div></aside>
+<main>
+<div id="chatHead"><button class="back" onclick="closeChat()">بازگشت</button><div id="headAvWrap"></div><div><div class="name" id="headName"></div><div class="small" id="headAddr"></div></div></div>
+<div id="empty">یک گفتگو را انتخاب کن</div>
+<div id="msgs"></div>
+<div id="status"></div>
+<div id="composer"><textarea id="text" rows="1" placeholder="پیام بنویس..."></textarea><button id="send" onclick="sendMsg()">ارسال</button></div>
+</main></div>
+<div id="toast"></div>
 <script>
-var cur=null;
-function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-function loadList(){fetch("/api/conversations").then(function(r){return r.json()}).then(function(list){
- var h="";list.forEach(function(c){
-  h+='<div class="c" onclick="openChat('+c.threadId+',\'' + esc(c.address).replace(/'/g,"") + '\')"><b>'+esc(c.name)+'</b>'+(c.unread>0?' <span class="small">('+c.unread+')</span>':'')+'<div class="small">'+esc(c.last)+'</div></div>';
- });document.getElementById("list").innerHTML=h;});}
-function openChat(id,addr){cur={id:id,address:addr};document.getElementById("list").style.display="none";document.getElementById("chat").style.display="block";loadMsgs();}
-function loadMsgs(){fetch("/api/messages?thread="+cur.id).then(function(r){return r.json()}).then(function(list){
- var h="";list.forEach(function(m){h+='<div class="m '+(m.incoming?"in":"out")+'">'+esc(m.body)+'</div>';});
- document.getElementById("msgs").innerHTML=h;window.scrollTo(0,document.body.scrollHeight);});}
-function back(){document.getElementById("chat").style.display="none";document.getElementById("list").style.display="block";loadList();}
-function sendMsg(){var t=document.getElementById("t").value.trim();if(!t||!cur)return;
- var body="address="+encodeURIComponent(cur.address)+"&text="+encodeURIComponent(t);
- fetch("/api/send",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body})
- .then(function(r){return r.json()}).then(function(j){alert(j.message);if(j.ok){document.getElementById("t").value="";loadMsgs();}});}
+var convs=[],cur=null,timer=null;
+var palette=["#26a69a","#5c6bc0","#ef5350","#ab47bc","#ffa726","#42a5f5","#66bb6a","#ec407a"];
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function colorOf(s){var h=0,t=String(s||"");for(var i=0;i<t.length;i++){h=(h*31+t.charCodeAt(i))|0;}return palette[Math.abs(h)%palette.length];}
+function letter(s){var t=String(s||"?").trim();return t.charAt(0).toUpperCase();}
+function avatar(name,size){return '<div class="av" style="background:'+colorOf(name)+';width:'+size+'px;height:'+size+'px">'+esc(letter(name))+'</div>';}
+function fmt(t){var d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString()){return d.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});}return d.toLocaleDateString("fa-IR",{month:"short",day:"numeric"});}
+function toast(msg){var el=document.getElementById("toast");el.textContent=msg;el.style.display="block";clearTimeout(el.t);el.t=setTimeout(function(){el.style.display="none";},2600);}
+function setStatus(s){document.getElementById("status").textContent=s;}
+function loadList(){fetch("/api/conversations").then(function(r){return r.json();}).then(function(list){convs=list;renderList();}).catch(function(){});}
+function renderList(){var q=document.getElementById("search").value.trim().toLowerCase();var h="";
+ convs.filter(function(c){return !q||(String(c.name)+" "+String(c.address)).toLowerCase().indexOf(q)>=0;}).forEach(function(c){
+  h+='<div class="row'+(cur&&cur.id===c.threadId?' active':'')+'" onclick="openChat('+c.threadId+')">'+avatar(c.name,44)+
+   '<div class="meta"><div class="name">'+esc(c.name)+'</div><div class="last">'+esc(c.last)+'</div></div>'+
+   '<div class="side">'+fmt(c.time)+(c.unread>0?'<br><span class="badge">'+c.unread+'</span>':'')+'</div></div>';});
+ document.getElementById("convs").innerHTML=h||'<div class="small" style="padding:16px">گفتگویی پیدا نشد</div>';}
+function openChat(id){var c=null;convs.forEach(function(x){if(x.threadId===id)c=x;});if(!c)return;
+ cur=c;document.body.classList.add("chat-open");
+ document.getElementById("empty").style.display="none";
+ document.getElementById("chatHead").style.display="flex";
+ document.getElementById("composer").style.display="flex";
+ document.getElementById("msgs").style.display="flex";
+ document.getElementById("headAvWrap").innerHTML=avatar(c.name,40);
+ document.getElementById("headName").textContent=c.name;
+ document.getElementById("headAddr").textContent=c.address;
+ renderList();loadMsgs(true);
+ clearInterval(timer);timer=setInterval(function(){loadMsgs(false);},4000);}
+function closeChat(){cur=null;clearInterval(timer);document.body.classList.remove("chat-open");
+ document.getElementById("empty").style.display="block";
+ document.getElementById("chatHead").style.display="none";
+ document.getElementById("composer").style.display="none";
+ document.getElementById("msgs").style.display="none";
+ renderList();}
+function loadMsgs(scrollDown){if(!cur)return;var id=cur.id;
+ fetch("/api/messages?thread="+id).then(function(r){return r.json();}).then(function(list){
+  if(!cur||cur.id!==id)return;
+  var box=document.getElementById("msgs");var nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<90;
+  var h="",lastDay="";
+  list.forEach(function(m){var d=new Date(m.time).toDateString();
+   if(d!==lastDay){lastDay=d;h+='<div class="day">'+esc(new Date(m.time).toLocaleDateString("fa-IR",{weekday:"long",month:"long",day:"numeric"}))+'</div>';}
+   h+='<div class="b '+(m.incoming?"in":"out")+'">'+esc(m.body)+'<div class="t">'+fmt(m.time)+(m.incoming?"":" ✓")+'</div></div>';});
+  box.innerHTML=h;
+  if(scrollDown||nearBottom)box.scrollTop=box.scrollHeight;
+ }).catch(function(){});}
+function sendMsg(){var box=document.getElementById("text");var t=box.value.trim();if(!t||!cur)return;
+ var btn=document.getElementById("send");btn.disabled=true;setStatus("منتظر تأیید روی گوشی...");
+ fetch("/api/send",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+  body:"address="+encodeURIComponent(cur.address)+"&text="+encodeURIComponent(t)})
+ .then(function(r){return r.json();}).then(function(j){btn.disabled=false;setStatus("");toast(j.message);
+  if(j.ok){box.value="";box.style.height="auto";loadMsgs(true);loadList();}})
+ .catch(function(){btn.disabled=false;setStatus("");toast("اتصال قطع شد");});}
+var textBox=document.getElementById("text");
+textBox.addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(this.scrollHeight,140)+"px";});
+textBox.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMsg();}});
+document.getElementById("search").addEventListener("input",renderList);
 loadList();
+setInterval(loadList,10000);
 </script></body></html>"""
 
     private fun localIpOrNull(): String? = localIp()

@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import android.net.Uri
 import androidx.compose.material3.SmallFloatingActionButton
@@ -194,13 +195,13 @@ fun ThreadScreen(
         out
     }
     val atBottom by remember {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60 }
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 200 }
     }
     var showDownBubble by remember { mutableStateOf(false) }
     val newestId = ordered.firstOrNull()?.id
     LaunchedEffect(newestId) {
         if (newestId == null) return@LaunchedEffect
-        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60) {
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 200) {
             listState.animateScrollToItem(0)
         } else {
             showDownBubble = true
@@ -500,7 +501,7 @@ fun ThreadScreen(
                     expandAndFocus = false
                 }
             }
-            if (!atBottom) {
+            if (!atBottom && !inputFocused) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -613,6 +614,7 @@ fun ThreadScreen(
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
                         onSend(text, chosenSim)
+                            scope.launch { listState.animateScrollToItem(0) }
                         draft = ""
                     }
                 }) {
@@ -1060,15 +1062,22 @@ private fun PlusPanel(
             PlusAction(Icons.Filled.Schedule, "زمان‌بندی", enabled = false, onClick = {})
         }
         if (showPhrases) {
-            LazyColumn(modifier = Modifier.fillMaxWidth().height(130.dp).padding(top = 8.dp)) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp)
+            ) {
                 items(phrases) { phrase ->
                     Text(
                         phrase,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                             .clickable { onInsert(phrase) }
-                            .padding(horizontal = 8.dp, vertical = 10.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }

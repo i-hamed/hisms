@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
 import com.hisms.app.data.RemoteServer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.platform.LocalDensity
@@ -435,21 +437,49 @@ fun SettingsScreen(
                 }
 
                 SectionLabel("جملات آماده")
-                var phrasesText by remember { mutableStateOf(settings.phrases().joinToString("\n")) }
+                var phrasesList by remember { mutableStateOf(settings.phrases()) }
+                var newPhrase by remember { mutableStateOf("") }
                 SettingsCard {
-                    OutlinedTextField(
-                        value = phrasesText,
-                        onValueChange = {
-                            phrasesText = it
-                            settings.setPhrases(it.lines().filter { line -> line.isNotBlank() })
-                        },
-                        label = { Text("هر خط یک جمله") },
-                        minLines = 3,
-                        maxLines = 8,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    )
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        phrasesList.forEachIndexed { index, phrase ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(start = 14.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(phrase, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                IconButton(onClick = {
+                                    phrasesList = phrasesList.toMutableList().also { it.removeAt(index) }
+                                    settings.setPhrases(phrasesList)
+                                }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "حذف")
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = newPhrase,
+                                onValueChange = { newPhrase = it },
+                                singleLine = true,
+                                label = { Text("جمله‌ی جدید") },
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = {
+                                val text = newPhrase.trim()
+                                if (text.isNotEmpty()) {
+                                    phrasesList = phrasesList + text
+                                    settings.setPhrases(phrasesList)
+                                    newPhrase = ""
+                                }
+                            }) {
+                                Icon(Icons.Filled.Add, contentDescription = "افزودن")
+                            }
+                        }
+                    }
                 }
 
                 SectionLabel("کاغذدیواری گفتگو")
