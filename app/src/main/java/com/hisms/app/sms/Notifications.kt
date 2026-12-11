@@ -50,9 +50,9 @@ object Notifications {
         ensureChannel(context)
         val open = PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
+            address.hashCode(),
+            Intent(context, MainActivity::class.java).putExtra("open_address", address),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         // A code is always shown in the notification so it can be copied from any app.
         val text = when {

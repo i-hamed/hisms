@@ -1,5 +1,6 @@
 package com.hisms.app.ui
 
+import androidx.activity.compose.BackHandler
 import com.hisms.app.data.AppSettings
 import com.hisms.app.data.RemoteServer
 import androidx.compose.ui.platform.LocalContext
@@ -230,6 +231,10 @@ fun InboxScreen(
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40 }
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = query.isNotBlank() || searchOpen) {
+        query = ""
+        searchOpen = false
+    }
     var menuOpen by remember { mutableStateOf(false) }
     var showRemote by remember { mutableStateOf(false) }
     LaunchedEffect(collapsed) {

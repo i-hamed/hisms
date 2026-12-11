@@ -499,6 +499,7 @@ fun ThreadScreen(
                 )
             }
             val expanded = canReply && (draft.isNotEmpty() || inputFocused || showPlus || showEmoji || expandAndFocus)
+            LaunchedEffect(expanded) { listState.animateScrollToItem(0) }
             LaunchedEffect(expandAndFocus) {
                 if (expandAndFocus) {
                     kotlinx.coroutines.delay(60)

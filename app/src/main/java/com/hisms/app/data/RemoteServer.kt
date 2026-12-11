@@ -37,6 +37,7 @@ object RemoteServer {
     private var token = ""
     private var server: ServerSocket? = null
     private var appContext: Context? = null
+    private const val REMOTE_NOTIF_ID = 4242
     private val eventClients = java.util.concurrent.CopyOnWriteArrayList<java.io.OutputStream>()
 
     private class Response(
@@ -45,6 +46,35 @@ object RemoteServer {
         val body: String,
         val setCookie: String? = null
     )
+
+    /** A notification that stays while the computer control is on, so it cannot be forgotten. */
+    private fun updateRemoteNotification() {
+        val ctx = appContext ?: return
+        val manager = androidx.core.app.NotificationManagerCompat.from(ctx)
+        if (!running) {
+            manager.cancel(REMOTE_NOTIF_ID)
+            return
+        }
+        val channelId = "remote_control"
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            ctx.getSystemService(android.app.NotificationManager::class.java)?.createNotificationChannel(
+                android.app.NotificationChannel(channelId, "کنترل از کامپیوتر", android.app.NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val ip = connectedIp
+        val notification = androidx.core.app.NotificationCompat.Builder(ctx, channelId)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("کنترل از کامپیوتر فعال است")
+            .setContentText(if (ip != null) "متصل: $ip" else "منتظر جفت‌سازی")
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .build()
+        try {
+            manager.notify(REMOTE_NOTIF_ID, notification)
+        } catch (e: SecurityException) {
+            // notifications are not allowed
+        }
+    }
 
     fun newCode(): String = (100000 + Random.nextInt(900000)).toString()
 
@@ -64,6 +94,7 @@ object RemoteServer {
         server = socket
         pairingCode = newCode()
         running = true
+        updateRemoteNotification()
         thread(isDaemon = true) {
             while (running) {
                 try {
@@ -91,6 +122,7 @@ object RemoteServer {
             // already closed
         }
         server = null
+        updateRemoteNotification()
     }
 
     /** Ends the current connection and makes a new code. */
@@ -98,6 +130,7 @@ object RemoteServer {
         connectedIp = null
         token = ""
         pairingCode = newCode()
+        updateRemoteNotification()
     }
 
     private fun handle(client: Socket) {
@@ -151,14 +184,16 @@ object RemoteServer {
     }
 
     private fun route(method: String, path: String, query: Map<String, String>, body: String, ip: String, authed: Boolean): Response {
+        if (path == "/pair" && method == "GET") return Response("200 OK", "text/html", loginPage())
         if (path == "/pair") {
-            val code = query["code"].orEmpty()
+            val code = parseForm(body)["code"].orEmpty()
             return when {
                 connectedIp != null && connectedIp != ip ->
                     Response("409 Conflict", "text/plain", "یک کامپیوتر دیگر متصل است")
                 code.isNotEmpty() && code == pairingCode -> {
                     connectedIp = ip
                     token = newToken()
+                    updateRemoteNotification()
                     Response("200 OK", "text/html", page(), setCookie = "hisms=$token; Path=/; HttpOnly")
                 }
                 else -> Response("403 Forbidden", "text/plain", "کد اشتباه است")
@@ -292,7 +327,7 @@ h2{margin:0 0 6px}p{color:var(--muted);margin:0 0 18px;font-size:14px}
 input{width:100%;font-size:22px;letter-spacing:6px;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 button{margin-top:14px;width:100%;padding:12px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;cursor:pointer}
 </style></head><body><div class="card"><h2>اتصال به Hisms</h2><p>کد ۶ رقمی که روی گوشی نشان داده می‌شود را وارد کن.</p>
-<form method="get" action="/pair"><input name="code" inputmode="numeric" maxlength="6" autofocus><button>اتصال</button></form></div></body></html>"""
+<form method="post" action="/pair"><input name="code" inputmode="numeric" maxlength="6" autofocus><button>اتصال</button></form></div></body></html>"""
 
     private fun page(): String = """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Hisms</title>

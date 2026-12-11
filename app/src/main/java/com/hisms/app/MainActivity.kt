@@ -121,6 +121,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** A conversation the user asked to open, e.g. from a notification. */
+object OpenRequest {
+    var address by mutableStateOf<String?>(null)
+}
+
 /** Text that another app shared with Hisms, waiting for a conversation to be chosen. */
 object ShareInbox {
     var text by mutableStateOf<String?>(null)
@@ -128,6 +133,7 @@ object ShareInbox {
 
 class MainActivity : ComponentActivity() {
     private fun readShare(intent: Intent?) {
+        intent?.getStringExtra("open_address")?.let { OpenRequest.address = it }
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
             if (!shared.isNullOrBlank()) ShareInbox.text = shared
@@ -284,6 +290,16 @@ private fun AppContent(
         if (ShareInbox.text != null) route = Route.Contacts
     }
     val remoteContext = LocalContext.current
+    LaunchedEffect(OpenRequest.address) {
+        val target = OpenRequest.address ?: return@LaunchedEffect
+        OpenRequest.address = null
+        val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(target) } ?: return@LaunchedEffect
+        route = Route.Thread(conv.threadId)
+        scope.launch {
+            withContext(Dispatchers.IO) { repo.markThreadRead(conv.threadId) }
+            refreshTick++
+        }
+    }
     val pendingRequest = RemoteServer.pendingSend
     if (pendingRequest != null) {
         val request = pendingRequest
