@@ -482,33 +482,6 @@ fun SettingsScreen(
                     }
                 }
 
-                SectionLabel("دست‌ها")
-                var leftHand by remember { mutableStateOf(settings.leftHanded()) }
-                SettingsCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("حالت چپ‌دست", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "دکمه‌ی پیام جدید و نوار انتخاب به سمت چپ می‌روند",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = leftHand,
-                            onCheckedChange = {
-                                leftHand = it
-                                settings.setLeftHanded(it)
-                            }
-                        )
-                    }
-                }
-
                 SectionLabel("کشیدن روی گفتگو")
                 var swipeOn by remember { mutableStateOf(settings.swipeEnabled()) }
                 SettingsCard {

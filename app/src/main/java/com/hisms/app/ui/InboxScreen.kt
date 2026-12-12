@@ -315,7 +315,7 @@ fun InboxScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     placeholder = { Text("جستجو در همه‌ی پیام‌ها") },

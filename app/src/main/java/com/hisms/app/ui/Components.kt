@@ -393,7 +393,7 @@ fun MessageBubble(message: SmsMessage, scale: Float = 1f, starred: Boolean = fal
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 3.dp),
-        horizontalArrangement = if (outgoing) Arrangement.End else Arrangement.Start
+        horizontalArrangement = if (outgoing) Arrangement.Start else Arrangement.End
     ) {
         Column(
             modifier = Modifier

@@ -649,21 +649,21 @@ fun ThreadScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
                         .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.surface)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(enabled = canReply, onClick = {
+                    IconButton(enabled = canReply, modifier = Modifier.size(40.dp), onClick = {
                         showEmoji = false
                         focusManager.clearFocus()
                         showPlus = true
                     }) {
                         Icon(Icons.Filled.Add, contentDescription = "بیشتر")
                     }
-                    IconButton(enabled = canReply, onClick = {
+                    IconButton(enabled = canReply, modifier = Modifier.size(40.dp), onClick = {
                         focusManager.clearFocus()
                         showEmoji = true
                     }) {
