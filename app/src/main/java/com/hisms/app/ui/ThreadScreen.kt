@@ -198,24 +198,31 @@ fun ThreadScreen(
         }
         out
     }
-    val atBottom by remember {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 200 }
+    // "Follow the bottom": true while the user is at the newest message.
+    // It turns false only when the user scrolls up, and true again when they come back down.
+    var followBottom by remember { mutableStateOf(true) }
+    var newCount by remember { mutableStateOf(0) }
+    val atBottomNow by remember {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset <= 24 }
+    }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (!listState.isScrollInProgress) {
+            followBottom = atBottomNow
+            if (atBottomNow) newCount = 0
+        }
     }
     var showDownBubble by remember { mutableStateOf(false) }
     val newestId = ordered.firstOrNull()?.id
     LaunchedEffect(newestId) {
         if (newestId == null) return@LaunchedEffect
-        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 200) {
-            listState.animateScrollToItem(0)
+        if (followBottom) {
+            listState.scrollToItem(0)
         } else {
-            showDownBubble = true
+            newCount++
         }
     }
     LaunchedEffect(inputFocused) {
-        if (inputFocused) listState.animateScrollToItem(0)
-    }
-    LaunchedEffect(atBottom) {
-        if (atBottom) showDownBubble = false
+        if (inputFocused && followBottom) listState.scrollToItem(0)
     }
 
     LaunchedEffect(scrollToId) {
@@ -499,7 +506,7 @@ fun ThreadScreen(
                 )
             }
             val expanded = canReply && (draft.isNotEmpty() || inputFocused || showPlus || showEmoji || expandAndFocus)
-            LaunchedEffect(expanded) { listState.animateScrollToItem(0) }
+            LaunchedEffect(expanded) { if (followBottom) listState.scrollToItem(0) }
             LaunchedEffect(expandAndFocus) {
                 if (expandAndFocus) {
                     kotlinx.coroutines.delay(60)
@@ -507,7 +514,7 @@ fun ThreadScreen(
                     expandAndFocus = false
                 }
             }
-            if (!atBottom && !inputFocused) {
+            if (!followBottom && !inputFocused) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -515,7 +522,8 @@ fun ThreadScreen(
                     horizontalArrangement = Arrangement.End
                 ) {
                     SmallFloatingActionButton(onClick = {
-                        showDownBubble = false
+                        newCount = 0
+                        followBottom = true
                         scope.launch { listState.animateScrollToItem(0) }
                     }) {
                         Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "پیام‌های جدید")
@@ -620,7 +628,8 @@ fun ThreadScreen(
                     val text = draft.trim()
                     if (text.isNotEmpty()) {
                         onSend(text, chosenSim)
-                            scope.launch { listState.animateScrollToItem(0) }
+                            followBottom = true
+                            scope.launch { listState.scrollToItem(0) }
                         draft = ""
                     }
                 }) {
