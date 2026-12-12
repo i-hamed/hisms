@@ -10,6 +10,7 @@ import android.provider.Telephony
 /** Receives the carrier's delivery report and stores it on the sent message. */
 class DeliveryReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        com.hisms.app.data.RemoteServer.notifyChanged()
         val id = intent.getLongExtra(SmsSentReceiver.EXTRA_ID, -1L)
         if (id < 0) return
         val pdu = intent.getByteArrayExtra("pdu") ?: return

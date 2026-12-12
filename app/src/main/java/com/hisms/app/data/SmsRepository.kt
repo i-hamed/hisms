@@ -78,6 +78,7 @@ class SmsRepository(private val context: Context) {
     }
 
     fun markThreadRead(threadId: Long) {
+        RemoteServer.notifyChanged()
         val values = ContentValues().apply {
             put(Telephony.Sms.READ, 1)
             put(Telephony.Sms.SEEN, 1)

@@ -204,7 +204,7 @@ object RemoteServer {
             "/" -> Response("200 OK", "text/html", page())
             "/api/conversations" -> Response("200 OK", "application/json", conversationsJson())
             "/api/phrases" -> Response("200 OK", "application/json", phrasesJson())
-            "/api/messages" -> Response("200 OK", "application/json", messagesJson(query["thread"]?.toLongOrNull() ?: -1L))
+            "/api/messages" -> Response("200 OK", "application/json", messagesJson(query["address"].orEmpty()))
             "/api/send" ->
                 if (method == "POST") send(body)
                 else Response("405 Method Not Allowed", "text/plain", "")
@@ -291,10 +291,10 @@ object RemoteServer {
         }
     }
 
-    private fun messagesJson(threadId: Long): String {
+    private fun messagesJson(address: String): String {
         val repo = SmsRepository(appContext ?: return "[]")
         val messages = repo.readAllMessages()
-            .filter { it.threadId == threadId }
+            .filter { phoneKey(it.address) == phoneKey(address) }
             .sortedBy { it.timestamp }
             .takeLast(100)
         return messages.joinToString(",", "[", "]") { m ->
@@ -398,7 +398,15 @@ function avatar(name,size){return '<div class="av" style="background:'+colorOf(n
 function fmt(t){var d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString()){return d.toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});}return d.toLocaleDateString("fa-IR",{month:"short",day:"numeric"});}
 function toast(msg){var el=document.getElementById("toast");el.textContent=msg;el.style.display="block";clearTimeout(el.t);el.t=setTimeout(function(){el.style.display="none";},2600);}
 function setStatus(s){document.getElementById("status").textContent=s;}
-function loadList(){fetch("/api/conversations").then(function(r){return r.json();}).then(function(list){convs=list;renderList();}).catch(function(){});}
+var lastUnread=-1;
+function loadList(){fetch("/api/conversations").then(function(r){return r.json();}).then(function(list){
+ convs=list;renderList();
+ var total=0;list.forEach(function(c){total+=c.unread;});
+ if(lastUnread>=0&&total>lastUnread){beep();}
+ document.title=total>0?("("+total+") Hisms"):"Hisms";
+ lastUnread=total;
+}).catch(function(){});}
+function beep(){try{var A=window.AudioContext||window.webkitAudioContext;if(!A)return;var c=new A();var o=c.createOscillator();var g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=0.05;o.start();o.stop(c.currentTime+0.15);}catch(e){}}
 function renderList(){var q=document.getElementById("search").value.trim().toLowerCase();var h="";
  convs.filter(function(c){return !q||(String(c.name)+" "+String(c.address)).toLowerCase().indexOf(q)>=0;}).forEach(function(c){
   h+='<div class="row'+(cur&&cur.id===c.threadId?' active':'')+'" onclick="openChat('+c.threadId+')">'+avatar(c.name,44)+
@@ -423,7 +431,7 @@ function closeChat(){cur=null;clearInterval(timer);document.body.classList.remov
  document.getElementById("msgs").style.display="none";
  renderList();}
 function loadMsgs(scrollDown){if(!cur)return;var id=cur.id;
- fetch("/api/messages?thread="+id).then(function(r){return r.json();}).then(function(list){
+ fetch("/api/messages?address="+encodeURIComponent(cur.address)).then(function(r){return r.json();}).then(function(list){
   if(!cur||cur.id!==id)return;
   var box=document.getElementById("msgs");var nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<90;
   var h="",lastDay="";

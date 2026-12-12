@@ -11,6 +11,7 @@ import android.widget.Toast
 
 class SmsSentReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        com.hisms.app.data.RemoteServer.notifyChanged()
         val id = intent.getLongExtra(EXTRA_ID, -1L)
         val sub = intent.getIntExtra(EXTRA_SUB, -1)
         if (resultCode == Activity.RESULT_OK) {

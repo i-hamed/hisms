@@ -290,16 +290,6 @@ private fun AppContent(
         if (ShareInbox.text != null) route = Route.Contacts
     }
     val remoteContext = LocalContext.current
-    LaunchedEffect(OpenRequest.address) {
-        val target = OpenRequest.address ?: return@LaunchedEffect
-        OpenRequest.address = null
-        val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(target) } ?: return@LaunchedEffect
-        route = Route.Thread(conv.threadId)
-        scope.launch {
-            withContext(Dispatchers.IO) { repo.markThreadRead(conv.threadId) }
-            refreshTick++
-        }
-    }
     val pendingRequest = RemoteServer.pendingSend
     if (pendingRequest != null) {
         val request = pendingRequest
@@ -488,6 +478,17 @@ private fun AppContent(
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    // The request waits until the conversations are loaded, then opens that chat.
+    LaunchedEffect(OpenRequest.address, conversations.size) {
+        val target = OpenRequest.address ?: return@LaunchedEffect
+        val conv = conversations.firstOrNull { phoneKey(it.address) == phoneKey(target) } ?: return@LaunchedEffect
+        OpenRequest.address = null
+        route = Route.Thread(conv.threadId)
+        scope.launch {
+            withContext(Dispatchers.IO) { repo.markThreadRead(conv.threadId) }
+            refreshTick++
+        }
+    }
                     AnimatedContent(
                         targetState = route,
                         modifier = Modifier.fillMaxSize().graphicsLayer {
