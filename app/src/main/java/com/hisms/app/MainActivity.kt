@@ -826,7 +826,7 @@ private fun AppContent(
                         NewMessageBubble(
                             onClick = { route = Route.Contacts },
                             modifier = Modifier
-                                .align(if (settings.leftHanded()) Alignment.BottomEnd else Alignment.BottomStart)
+                                .align(Alignment.BottomEnd)
                                 .padding(horizontal = 20.dp, vertical = 28.dp)
                         )
                     }
