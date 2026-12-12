@@ -148,6 +148,13 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean("left_handed", on).apply()
     }
 
+    /** Swiping a conversation to archive or delete. */
+    fun swipeEnabled(): Boolean = prefs.getBoolean("swipe_enabled", true)
+
+    fun setSwipeEnabled(on: Boolean) {
+        prefs.edit().putBoolean("swipe_enabled", on).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

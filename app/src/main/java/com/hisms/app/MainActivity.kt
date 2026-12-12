@@ -525,6 +525,7 @@ private fun AppContent(
                                 chipOrder = settings.chipOrder(),
                                 onChipOrderChange = { settings.setChipOrder(it) },
                                 leftHanded = settings.leftHanded(),
+                                swipeOn = settings.swipeEnabled(),
                                 onArchiveThread = { id ->
                                     settings.setArchived(id, id !in archivedIds)
                                     archivedIds = settings.archivedThreads()

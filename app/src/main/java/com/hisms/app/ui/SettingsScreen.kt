@@ -509,6 +509,33 @@ fun SettingsScreen(
                     }
                 }
 
+                SectionLabel("کشیدن روی گفتگو")
+                var swipeOn by remember { mutableStateOf(settings.swipeEnabled()) }
+                SettingsCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("بایگانی و حذف با کشیدن", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "گفتگو را بکش تا بایگانی یا حذف شود",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = swipeOn,
+                            onCheckedChange = {
+                                swipeOn = it
+                                settings.setSwipeEnabled(it)
+                            }
+                        )
+                    }
+                }
+
                 SectionLabel("کاغذدیواری گفتگو")
                 var wallpaper by remember { mutableStateOf(settings.wallpaper()) }
                 SettingsCard {

@@ -167,6 +167,7 @@ fun InboxScreen(
     scrollSpeed: Float = 1f,
     drafts: Map<Long, String> = emptyMap(),
     leftHanded: Boolean = false,
+    swipeOn: Boolean = true,
     onArchiveThread: (Long) -> Unit = {},
     onDeleteThread: (Long) -> Unit = {},
     mutedKeys: Set<String> = emptySet(),
@@ -528,6 +529,7 @@ fun InboxScreen(
                         val isSelected = conv.threadId in selected
                         SwipeableRow(
                             leftHanded = leftHanded,
+                            enabled = swipeOn && selected.isEmpty(),
                             onArchive = { onArchiveThread(conv.threadId) },
                             onDelete = { onDeleteThread(conv.threadId) }
                         ) {

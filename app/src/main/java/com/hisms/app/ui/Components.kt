@@ -238,7 +238,7 @@ fun ConversationRow(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        conversation.displayName,
+                        if (conversation.displayName.firstOrNull()?.let { it == '+' || it.isDigit() } == true) ltrText(conversation.displayName) else conversation.displayName,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -559,10 +559,15 @@ fun stripEmoji(text: String): String = buildString {
 @Composable
 fun SwipeableRow(
     leftHanded: Boolean,
+    enabled: Boolean = true,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    if (!enabled) {
+        content()
+        return
+    }
     var offsetX by remember { mutableStateOf(0f) }
     val threshold = with(LocalDensity.current) { 110.dp.toPx() }
     val archiveColor = MaterialTheme.colorScheme.primary
@@ -596,8 +601,8 @@ fun SwipeableRow(
                         onDragStart = { },
                         onDragEnd = {
                             when {
-                                offsetX > threshold -> if (leftHanded) onDelete() else onArchive()
-                                offsetX < -threshold -> if (leftHanded) onArchive() else onDelete()
+                                offsetX > threshold -> if (leftHanded) onArchive() else onDelete()
+                                offsetX < -threshold -> if (leftHanded) onDelete() else onArchive()
                             }
                             offsetX = 0f
                         },
