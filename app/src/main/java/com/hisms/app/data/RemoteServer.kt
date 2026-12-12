@@ -352,10 +352,10 @@ aside{width:340px;max-width:100%;background:var(--panel);border-left:1px solid v
 .side{text-align:start;font-size:12px;color:var(--muted);flex:none}
 .badge{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:1px 7px;font-size:12px;margin-top:4px}
 .small{font-size:12px;color:var(--muted)}
-main{flex:1;display:flex;flex-direction:column;min-width:0}
+main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 #empty{margin:auto;color:var(--muted)}
 #chatHead{display:none;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;gap:10px}
-#msgs{flex:1;overflow:auto;padding:16px;display:none;flex-direction:column;gap:6px}
+#msgs{flex:1;min-height:0;overflow:auto;padding:16px;display:none;flex-direction:column;gap:6px}
 .b{max-width:72%;padding:8px 12px;border-radius:16px;line-height:1.7;white-space:pre-wrap;word-wrap:break-word;font-size:15px}
 .b.in{background:var(--in);align-self:flex-start;border-bottom-right-radius:4px}
 .b.out{background:var(--out);color:#fff;align-self:flex-end;border-bottom-left-radius:4px}
@@ -439,7 +439,7 @@ function loadMsgs(scrollDown){if(!cur)return;var id=cur.id;
    if(d!==lastDay){lastDay=d;h+='<div class="day">'+esc(new Date(m.time).toLocaleDateString("fa-IR",{weekday:"long",month:"long",day:"numeric"}))+'</div>';}
    h+='<div class="b '+(m.incoming?"in":"out")+'">'+esc(m.body)+'<div class="t">'+fmt(m.time)+(m.incoming?"":" ✓")+'</div></div>';});
   box.innerHTML=h;
-  if(scrollDown||nearBottom)box.scrollTop=box.scrollHeight;
+  if(scrollDown||nearBottom){setTimeout(function(){box.scrollTop=box.scrollHeight;},0);}
  }).catch(function(){});}
 function sendMsg(){var box=document.getElementById("text");var t=box.value.trim();if(!t||!cur)return;
  var btn=document.getElementById("send");btn.disabled=true;setStatus("منتظر تأیید روی گوشی...");
