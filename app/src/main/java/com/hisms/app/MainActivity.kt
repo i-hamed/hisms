@@ -524,6 +524,12 @@ private fun AppContent(
                                 chipOn = { settings.chipEnabled(it) },
                                 chipOrder = settings.chipOrder(),
                                 onChipOrderChange = { settings.setChipOrder(it) },
+                                leftHanded = settings.leftHanded(),
+                                onArchiveThread = { id ->
+                                    settings.setArchived(id, id !in archivedIds)
+                                    archivedIds = settings.archivedThreads()
+                                },
+                                onDeleteThread = { id -> confirmDeleteIds = setOf(id) },
                                 badgeOn = settings.showUnreadBadge,
                                 starredThreadIds = settings.starredThreadIds(),
                                 mutedKeys = settings.mutedKeys(),

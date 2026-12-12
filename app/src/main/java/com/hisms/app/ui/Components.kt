@@ -1,5 +1,12 @@
 package com.hisms.app.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.AnnotatedString
@@ -541,3 +548,65 @@ fun stripEmoji(text: String): String = buildString {
         i += Character.charCount(cp)
     }
 }.trimEnd()
+
+/**
+ * Wraps a conversation row. Swiping it reveals an action:
+ * one side archives, the other side deletes. Left-handed mode swaps the sides.
+ */
+@Composable
+fun SwipeableRow(
+    leftHanded: Boolean,
+    onArchive: () -> Unit,
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    var offsetX by remember { mutableStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 110.dp.toPx() }
+    val archiveColor = MaterialTheme.colorScheme.primary
+    val deleteColor = MaterialTheme.colorScheme.error
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // What is revealed behind the row while it moves.
+        Row(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                if (leftHanded) Icons.Filled.Delete else Icons.Filled.Archive,
+                contentDescription = null,
+                tint = if (leftHanded) deleteColor else archiveColor
+            )
+            Icon(
+                if (leftHanded) Icons.Filled.Archive else Icons.Filled.Delete,
+                contentDescription = null,
+                tint = if (leftHanded) archiveColor else deleteColor
+            )
+        }
+        Box(
+            modifier = Modifier
+                .graphicsLayer { translationX = offsetX }
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(leftHanded) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { },
+                        onDragEnd = {
+                            when {
+                                offsetX > threshold -> if (leftHanded) onDelete() else onArchive()
+                                offsetX < -threshold -> if (leftHanded) onArchive() else onDelete()
+                            }
+                            offsetX = 0f
+                        },
+                        onDragCancel = { offsetX = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            offsetX += dragAmount
+                        }
+                    )
+                }
+        ) {
+            content()
+        }
+    }
+}

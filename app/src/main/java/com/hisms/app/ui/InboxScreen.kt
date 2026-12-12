@@ -166,6 +166,9 @@ fun InboxScreen(
     badgeOn: Boolean = true,
     scrollSpeed: Float = 1f,
     drafts: Map<Long, String> = emptyMap(),
+    leftHanded: Boolean = false,
+    onArchiveThread: (Long) -> Unit = {},
+    onDeleteThread: (Long) -> Unit = {},
     mutedKeys: Set<String> = emptySet(),
     scrollFriction: Float = 1f,
     onSelectedChange: (Set<Long>) -> Unit,
@@ -523,25 +526,31 @@ fun InboxScreen(
                 ) {
                     items(visible.filter { it.threadId !in pinnedIds }, key = { it.threadId }) { conv ->
                         val isSelected = conv.threadId in selected
-                        ConversationRow(
-                            conversation = conv,
-                            pinned = conv.threadId in pinnedIds,
-                            selected = isSelected,
-                            showBadge = badgeOn,
-                            draft = drafts[conv.threadId],
-                            muted = phoneKey(conv.address) in mutedKeys,
-                            photoUri = photos[phoneKey(conv.address)],
-                            onClick = {
-                                if (selected.isNotEmpty()) {
+                        SwipeableRow(
+                            leftHanded = leftHanded,
+                            onArchive = { onArchiveThread(conv.threadId) },
+                            onDelete = { onDeleteThread(conv.threadId) }
+                        ) {
+                            ConversationRow(
+                                conversation = conv,
+                                pinned = conv.threadId in pinnedIds,
+                                selected = isSelected,
+                                showBadge = badgeOn,
+                                draft = drafts[conv.threadId],
+                                muted = phoneKey(conv.address) in mutedKeys,
+                                photoUri = photos[phoneKey(conv.address)],
+                                onClick = {
+                                    if (selected.isNotEmpty()) {
+                                        onSelectedChange(if (isSelected) selected - conv.threadId else selected + conv.threadId)
+                                    } else {
+                                        onOpenThread(conv.threadId)
+                                    }
+                                },
+                                onLongClick = {
                                     onSelectedChange(if (isSelected) selected - conv.threadId else selected + conv.threadId)
-                                } else {
-                                    onOpenThread(conv.threadId)
                                 }
-                            },
-                            onLongClick = {
-                                onSelectedChange(if (isSelected) selected - conv.threadId else selected + conv.threadId)
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
