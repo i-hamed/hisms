@@ -1,5 +1,7 @@
 package com.hisms.app
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonDefaults
 import com.hisms.app.data.RemoteServer
 import com.hisms.app.ui.UnpinIcon
 import androidx.compose.ui.graphics.graphicsLayer
@@ -828,26 +830,38 @@ private fun AppContent(
             title = { Text("حذف گفتگوها؟") },
             text = { Text("همه‌ی پیام‌های ${ids.size} گفتگو از گوشی پاک می‌شوند و برگشتی ندارد.") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDeleteIds = null
-                    trash.add(messages.filter { it.threadId in ids })
-                    trashItems = trash.load()
-                    scope.launch {
-                        withContext(Dispatchers.IO) { ids.forEach { repo.deleteThread(it) } }
-                        ids.forEach {
-                            settings.setPinned(it, false)
-                            settings.setArchived(it, false)
+                Button(
+                    onClick = {
+                        confirmDeleteIds = null
+                        selectedConvs = emptySet()
+                        trash.add(messages.filter { it.threadId in ids })
+                        trashItems = trash.load()
+                        scope.launch {
+                            withContext(Dispatchers.IO) { ids.forEach { repo.deleteThread(it) } }
+                            ids.forEach {
+                                settings.setPinned(it, false)
+                                settings.setArchived(it, false)
+                            }
+                            pinnedIds = settings.pinnedThreads()
+                            archivedIds = settings.archivedThreads()
+                            refreshTick++
                         }
-                        pinnedIds = settings.pinnedThreads()
-                        archivedIds = settings.archivedThreads()
-                        refreshTick++
-                    }
-                }) {
-                    Text("حذف", color = MaterialTheme.colorScheme.error)
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp)
+                ) {
+                    Text("حذف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteIds = null }) { Text("انصراف") }
+                TextButton(
+                    onClick = { confirmDeleteIds = null },
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
+                ) {
+                    Text("انصراف", style = MaterialTheme.typography.titleMedium)
+                }
             }
         )
     }

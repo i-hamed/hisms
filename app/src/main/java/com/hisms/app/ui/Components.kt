@@ -216,7 +216,11 @@ fun ConversationRow(
     ) {
         if (selected) SelectMark() else ContactAvatar(conversation.displayName, photoUri)
         Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        val rtlName = conversation.displayName.trim().firstOrNull()?.let { !(it in 'A'..'Z' || it in 'a'..'z') } ?: true
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = if (rtlName) Alignment.End else Alignment.Start
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     conversation.displayName,
@@ -244,7 +248,7 @@ fun ConversationRow(
                     overflow = TextOverflow.Ellipsis
                 )
             } else DirectionalText(
-                conversation.lastMessage,
+                stripEmoji(conversation.lastMessage),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -520,3 +524,14 @@ fun highlightText(text: AnnotatedString, query: String): AnnotatedString {
         }
     }
 }
+
+/** Removes emoji and pictographs, so previews show plain text. */
+fun stripEmoji(text: String): String = buildString {
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        val isEmoji = cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF || cp == 0x200D || cp == 0xFE0F || cp in 0x2300..0x23FF
+        if (!isEmoji) appendCodePoint(cp)
+        i += Character.charCount(cp)
+    }
+}.trimEnd()

@@ -1,5 +1,7 @@
 package com.hisms.app.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import com.hisms.app.data.AppSettings
 import com.hisms.app.data.RemoteServer
@@ -491,7 +493,18 @@ fun InboxScreen(
                                         }
                                     )
                             ) {
-                                ContactAvatar(conv.displayName, photos[phoneKey(conv.address)], sizeDp = 52)
+                                Box {
+                                    ContactAvatar(conv.displayName, photos[phoneKey(conv.address)], sizeDp = 52)
+                                    if (conv.unreadCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     conv.displayName,
