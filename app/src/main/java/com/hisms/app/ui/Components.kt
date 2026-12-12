@@ -206,7 +206,7 @@ fun ConversationRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val rtlRow = conversation.displayName.trim().firstOrNull()?.let { !(it in 'A'..'Z' || it in 'a'..'z') } ?: true
+    val rtlRow = true
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides
             if (rtlRow) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
@@ -234,7 +234,7 @@ fun ConversationRow(
             val rtlName = conversation.displayName.trim().firstOrNull()?.let { !(it in 'A'..'Z' || it in 'a'..'z') } ?: true
             Column(
                 modifier = Modifier.weight(1f),
-                horizontalAlignment = if (rtlName) Alignment.End else Alignment.Start
+                horizontalAlignment = if (rtlName) Alignment.Start else Alignment.End
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

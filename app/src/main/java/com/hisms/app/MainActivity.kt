@@ -798,7 +798,7 @@ private fun AppContent(
                     val inList = route == Route.Inbox || route == Route.Archived
                     if (inList && selectedConvs.isNotEmpty()) {
                         SelectionBar(
-                            modifier = Modifier.align(if (settings.leftHanded()) Alignment.BottomStart else Alignment.BottomCenter),
+                            modifier = Modifier.align(if (settings.leftHanded()) Alignment.BottomEnd else Alignment.BottomCenter),
                             pinned = selectedConvs.isNotEmpty() && selectedConvs.all { it in pinnedIds },
                             onPin = {
                                 val allPinned = selectedConvs.all { it in pinnedIds }
@@ -826,12 +826,8 @@ private fun AppContent(
                         NewMessageBubble(
                             onClick = { route = Route.Contacts },
                             modifier = Modifier
-                                .align(if (settings.leftHanded()) Alignment.BottomStart else Alignment.BottomEnd)
-                                .padding(
-                                    start = if (settings.leftHanded()) 20.dp else 0.dp,
-                                    end = if (settings.leftHanded()) 0.dp else 20.dp,
-                                    bottom = 28.dp
-                                )
+                                .align(if (settings.leftHanded()) Alignment.BottomEnd else Alignment.BottomStart)
+                                .padding(horizontal = 20.dp, vertical = 28.dp)
                         )
                     }
                 }
