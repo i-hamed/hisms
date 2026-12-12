@@ -87,7 +87,7 @@ object Notifications {
             builder.addAction(android.R.drawable.ic_menu_edit, "کپی کد", copyPending)
         }
 
-        val notifId = title.hashCode()
+        val notifId = if (address.isNotEmpty()) address.hashCode() else title.hashCode()
         // Reply box: only for numbers, because a named sender cannot receive a reply.
         if (address.isNotEmpty() && address.none { it.isLetter() }) {
             val remoteInput = RemoteInput.Builder(ReplyReceiver.KEY_REPLY).setLabel("پاسخ").build()

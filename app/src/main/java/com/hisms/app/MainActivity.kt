@@ -491,6 +491,11 @@ private fun AppContent(
             refreshTick++
         }
     }
+                    LaunchedEffect(route) {
+                        val open = route as? Route.Thread ?: return@LaunchedEffect
+                        val conv = conversations.firstOrNull { it.threadId == open.id } ?: return@LaunchedEffect
+                        androidx.core.app.NotificationManagerCompat.from(remoteContext).cancel(conv.address.hashCode())
+                    }
                     AnimatedContent(
                         targetState = route,
                         modifier = Modifier.fillMaxSize().graphicsLayer {
