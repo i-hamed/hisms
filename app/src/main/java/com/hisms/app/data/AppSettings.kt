@@ -141,6 +141,13 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean("remote_no_confirm", on).apply()
     }
 
+    /** Left-handed mode: the main buttons move to the left side, near the thumb. */
+    fun leftHanded(): Boolean = prefs.getBoolean("left_handed", false)
+
+    fun setLeftHanded(on: Boolean) {
+        prefs.edit().putBoolean("left_handed", on).apply()
+    }
+
     /** Saved order of the category chips (names). */
     fun chipOrder(): List<String> =
         prefs.getString("chip_order", "").orEmpty().split(",").filter { it.isNotBlank() }

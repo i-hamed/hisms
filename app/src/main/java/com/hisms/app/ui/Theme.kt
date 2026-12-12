@@ -143,6 +143,10 @@ fun HismsTheme(
         LocalAccent provides pair
     ) {
         MaterialTheme(colorScheme = scheme, typography = typographyFor(fontKey)) {
+            // The whole app reads right-to-left. English text keeps its own direction (see directionOf).
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl
+            ) {
             // Sets the default text colour for everything, so text is never black on a dark background.
             Surface(
                 modifier = Modifier.fillMaxSize(),
@@ -150,6 +154,7 @@ fun HismsTheme(
                 contentColor = scheme.onBackground
             ) {
                 content()
+            }
             }
         }
     }

@@ -196,93 +196,99 @@ fun ConversationRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .drawBehind {
-                // Thin separator between conversations, starting after the picture
-                drawLine(
-                    color = lineColor,
-                    start = Offset(72.dp.toPx(), size.height),
-                    end = Offset(size.width, size.height),
-                    strokeWidth = 0.5.dp.toPx()
-                )
-            },
-        verticalAlignment = Alignment.CenterVertically
+    val rtlRow = conversation.displayName.trim().firstOrNull()?.let { !(it in 'A'..'Z' || it in 'a'..'z') } ?: true
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (rtlRow) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
     ) {
-        if (selected) SelectMark() else ContactAvatar(conversation.displayName, photoUri)
-        Spacer(Modifier.width(12.dp))
-        val rtlName = conversation.displayName.trim().firstOrNull()?.let { !(it in 'A'..'Z' || it in 'a'..'z') } ?: true
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = if (rtlName) Alignment.End else Alignment.Start
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    conversation.displayName,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (muted) {
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Filled.NotificationsOff,
-                        contentDescription = "بی‌صدا",
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+        val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .drawBehind {
+                    // Thin separator between conversations, starting after the picture
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(72.dp.toPx(), size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 0.5.dp.toPx()
                     )
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selected) SelectMark() else ContactAvatar(conversation.displayName, photoUri)
+            Spacer(Modifier.width(12.dp))
+            val rtlName = conversation.displayName.trim().firstOrNull()?.let { !(it in 'A'..'Z' || it in 'a'..'z') } ?: true
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = if (rtlName) Alignment.End else Alignment.Start
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        conversation.displayName,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (muted) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Filled.NotificationsOff,
+                            contentDescription = "بی‌صدا",
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-            }
-            if (!draft.isNullOrEmpty()) {
-                Text(
-                    "پیش‌نویس: $draft",
+                if (!draft.isNullOrEmpty()) {
+                    Text(
+                        "پیش‌نویس: $draft",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else DirectionalText(
+                    stripEmoji(conversation.lastMessage),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            } else DirectionalText(
-                stripEmoji(conversation.lastMessage),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            if (pinned) {
-                Icon(
-                    Icons.Filled.PushPin,
-                    contentDescription = "سنجاق‌شده",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
             }
-            Text(
-                formatDateSmart(conversation.lastTimestamp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (showBadge && conversation.unreadCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clip(CircleShape)
-                        .background(brandGradient())
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        conversation.unreadCount.toString(),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                if (pinned) {
+                    Icon(
+                        Icons.Filled.PushPin,
+                        contentDescription = "سنجاق‌شده",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
                     )
+                }
+                Text(
+                    formatDateSmart(conversation.lastTimestamp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (showBadge && conversation.unreadCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .clip(CircleShape)
+                            .background(brandGradient())
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            conversation.unreadCount.toString(),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
             }
         }
